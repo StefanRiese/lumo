@@ -6,6 +6,8 @@
 - [ ] WebUntis: after the Schulportal adds an entry that WebUntis had supplied, one extra notification is possible
 
 ## Done
+- [x] server identity (UUID) in `/healthz` and the mDNS record, `/healthz` reports version and setup state (0.27.0, 0.28.0; used by ha-lumo 0.5.x)
+- [x] liblanis 0.3.4 and sqlite3 3.9.2 (0.27.1)
 - [x] parent account checked against the real portal with liblanis 0.2.1 (courses, homework, grades, Stundenplan; fixes in 0.26.2 and 0.26.3)
 - [x] decision (2026-11-20): one Lumo account per child with its own student login; several pupils in one parent login are not supported (only the first pupil is shown, the parent timetable still uses the student parser)
 - [x] liblanis 0.2.1: issues #4 and #6 fixed upstream, `portal_fixes.dart` removed and `appletsOfAccount` removed (check a real parent account before the next release)

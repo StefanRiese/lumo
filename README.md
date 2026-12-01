@@ -67,6 +67,9 @@ light or dark mode of the device.
 - REST API with live updates (Server-Sent Events) for own scripts and Home Assistant
   ([docs/API.md](docs/API.md)); when something fails, the log (`journalctl -u lumo`) says what and
   where
+- **Home Assistant**: the integration [ha-lumo](https://github.com/StefanRiese/ha-lumo) (own
+  repository) shows the data as entities; the server announces itself in the network
+  (mDNS `_lumo._tcp`, with a stable server id), so Home Assistant finds it by itself
 - Linux server (systemd service in a Proxmox LXC container) and desktop apps for Windows
   (single exe, tray icon) and macOS (universal app, menu bar icon)
 
