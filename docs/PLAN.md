@@ -239,7 +239,7 @@ LXC container.
 - [x] Frontend: plain HTML/CSS/JavaScript modules (no framework, no build step)
 - [x] Notification channel: ntfy (substitutions, homework, grades; one recipient)
 - [ ] Remote access: VPN/Tailscale vs. reverse proxy (both documented in `deploy/README.md`)
-- [ ] Single account or several (siblings) from the start
+- [x] Single account or several (siblings) from the start: several, all accounts equal (`AccountStore`)
 
 ## References
 
