@@ -6,6 +6,11 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+## [0.29.1] – 2026-12-07
+
+### Changed
+- Web UI: the homework copy button moved to the upper right corner of the entry and no longer stays highlighted after a click.
+
 ## [0.29.0] – 2026-12-07
 
 ### Added

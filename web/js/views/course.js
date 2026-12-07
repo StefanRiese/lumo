@@ -56,8 +56,8 @@ function homeworkBox(e, courseId, courseName) {
     h('div', { class: 'homework-head' },
       h('strong', null, 'Hausaufgabe'),
       h('span', { class: 'hw-actions' },
-        copyButton(() => homeworkText({ courseName, date: e.date, topic: e.topic, description: e.homework })),
-        homeworkToggle({ courseId, entryId: e.id, done: e.homeworkDone, card: box }))),
+        homeworkToggle({ courseId, entryId: e.id, done: e.homeworkDone, card: box }),
+        copyButton(() => homeworkText({ courseName, date: e.date, topic: e.topic, description: e.homework })))),
     textBlock(e.homework),
   ]);
 }

@@ -142,6 +142,7 @@ export function copyButton(getText, label = 'Hausaufgabe kopieren') {
     icon('copy'));
   let timer;
   btn.addEventListener('click', async () => {
+    btn.blur();
     clearTimeout(timer);
     try {
       await copyText(getText());

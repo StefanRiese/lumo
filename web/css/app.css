@@ -604,7 +604,8 @@ code { font-size: .88em; padding: .1rem .3rem; border-radius: 4px; background: v
   padding: .2rem; border: 1px solid transparent; border-radius: 6px;
   background: none; color: var(--muted, inherit); cursor: pointer;
 }
-.copy-btn:hover { background: var(--surface); border-color: var(--border); }
+@media (hover: hover) { .copy-btn:hover { background: var(--surface); border-color: var(--border); } }
+.copy-btn:focus:not(:focus-visible) { outline: none; }
 .copy-btn .icon { width: 16px; height: 16px; }
 .copy-btn.copied { color: var(--ok); }
 .hw-toggle-wrap { display: inline-flex; flex-direction: column; align-items: flex-end; gap: .15rem; }

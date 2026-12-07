@@ -119,11 +119,11 @@ function courseGroup(group, changed) {
           h('span', { class: 'muted' },
             [i.date && shortDate(parseYmd(i.date)), i.topic].filter(Boolean).join(' · ') || 'ohne Datum'),
           h('span', { class: 'hw-actions' },
-            copyButton(() => homeworkText(i)),
             homeworkToggle({
               courseId: i.courseId, entryId: i.entryId, done: i.done, card,
               onSaved: (value) => changed(i, value, card, state),
-            }))),
+            }),
+            copyButton(() => homeworkText(i)))),
         textBlock(i.description),
       ]);
     })),
