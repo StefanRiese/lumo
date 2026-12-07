@@ -6,6 +6,11 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+## [0.29.0] – 2026-12-07
+
+### Added
+- Web UI: a small copy button on every homework entry copies it as plain text (course, date, task) for pasting into a chat.
+
 ## [0.28.0] – 2026-11-27
 
 ### Added
