@@ -598,6 +598,15 @@ code { font-size: .88em; padding: .1rem .3rem; border-radius: 4px; background: v
 .homework.done { background: var(--ok-soft); }
 .homework-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 
+.hw-actions { display: inline-flex; align-items: flex-start; gap: .4rem; }
+.copy-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  padding: .2rem; border: 1px solid transparent; border-radius: 6px;
+  background: none; color: var(--muted, inherit); cursor: pointer;
+}
+.copy-btn:hover { background: var(--surface); border-color: var(--border); }
+.copy-btn .icon { width: 16px; height: 16px; }
+.copy-btn.copied { color: var(--ok); }
 .hw-toggle-wrap { display: inline-flex; flex-direction: column; align-items: flex-end; gap: .15rem; }
 .hw-toggle {
   padding: .2rem .65rem .2rem .45rem;

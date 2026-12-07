@@ -2,7 +2,7 @@ import { append, h, empty, textBlock } from '../dom.js';
 import { parseYmd, shortDate } from '../format.js';
 import { navigate } from '../router.js';
 import { courseStyle } from '../colors.js';
-import { homeworkDoneToast, homeworkToggle, pageHeader, removeAnimated } from './common.js';
+import { copyButton, homeworkText, homeworkDoneToast, homeworkToggle, pageHeader, removeAnimated } from './common.js';
 
 export const title = 'Hausaufgaben';
 
@@ -118,10 +118,12 @@ function courseGroup(group, changed) {
         h('div', { class: 'card-title' },
           h('span', { class: 'muted' },
             [i.date && shortDate(parseYmd(i.date)), i.topic].filter(Boolean).join(' · ') || 'ohne Datum'),
-          homeworkToggle({
-            courseId: i.courseId, entryId: i.entryId, done: i.done, card,
-            onSaved: (value) => changed(i, value, card, state),
-          })),
+          h('span', { class: 'hw-actions' },
+            copyButton(() => homeworkText(i)),
+            homeworkToggle({
+              courseId: i.courseId, entryId: i.entryId, done: i.done, card,
+              onSaved: (value) => changed(i, value, card, state),
+            }))),
         textBlock(i.description),
       ]);
     })),

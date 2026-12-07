@@ -1,8 +1,8 @@
 // Shared building blocks for views.
 
 import { api, errorMessage } from '../api.js';
-import { h, errorBox } from '../dom.js';
-import { minutesOf, startOfWeek } from '../format.js';
+import { h, errorBox, htmlToText, icon } from '../dom.js';
+import { minutesOf, parseYmd, shortDate, startOfWeek } from '../format.js';
 import { subjectStyle } from '../colors.js';
 
 /** Awaits a promise without throwing: {ok, value} or {ok: false, error}. */
@@ -111,6 +111,51 @@ export function homeworkToggle({ courseId, entryId, done, card, onSaved }) {
     }
   });
   return h('span', { class: 'hw-toggle-wrap' }, label, message);
+}
+
+/** Copies [text] to the clipboard; falls back to execCommand on plain http. */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return;
+  } catch {
+    // clipboard API unavailable (insecure context) — use the legacy path
+  }
+  const area = h('textarea', { readonly: true, style: 'position:fixed;opacity:0' });
+  area.value = text;
+  document.body.append(area);
+  area.select();
+  const ok = document.execCommand('copy');
+  area.remove();
+  if (!ok) throw new Error('copy failed');
+}
+
+/** Plain text of a homework entry for pasting into a chat. */
+export function homeworkText({ courseName, date, topic, description }) {
+  const head = [courseName, date && shortDate(parseYmd(date))].filter(Boolean).join(' · ');
+  return [head, topic, htmlToText(description)].filter(Boolean).join('\n');
+}
+
+/** Small icon button that copies [getText()] to the clipboard. */
+export function copyButton(getText, label = 'Hausaufgabe kopieren') {
+  const btn = h('button', { type: 'button', class: 'copy-btn', title: label, 'aria-label': label },
+    icon('copy'));
+  let timer;
+  btn.addEventListener('click', async () => {
+    clearTimeout(timer);
+    try {
+      await copyText(getText());
+      btn.classList.add('copied');
+      btn.title = 'Kopiert';
+    } catch {
+      btn.title = 'Kopieren nicht möglich';
+    }
+    timer = setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.title = label;
+    }, 1500);
+  });
+  return btn;
 }
 
 /** Fades [el] out, then removes it; resolves when it is gone. */

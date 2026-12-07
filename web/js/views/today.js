@@ -4,7 +4,7 @@ import {
   addDays, isoWeekday, longDate, minutesOf, parseYmd, relativeDay, shortDate, startOfDay, time, ymd,
 } from '../format.js';
 import {
-  badge, homeworkDoneToast, homeworkToggle, isCancellation, lazySection, lessonsOn, load, pageHeader,
+  badge, copyButton, homeworkDoneToast, homeworkText, homeworkToggle, isCancellation, lazySection, lessonsOn, load, pageHeader,
   periodRange, removeAnimated, section, settle,
   sourceBadge, substitutionCard, teacherChange, weekFor,
 } from './common.js';
@@ -188,7 +188,9 @@ function homeworkList(items, now) {
     return append(card, [
       h('div', { class: 'card-title' },
         h('a', { href: `/kurse/${encodeURIComponent(i.courseId)}` }, i.courseName),
-        i.date ? h('span', { class: 'muted' }, shortDate(parseYmd(i.date))) : null),
+        h('span', { class: 'hw-actions' },
+          i.date ? h('span', { class: 'muted' }, shortDate(parseYmd(i.date))) : null,
+          copyButton(() => homeworkText(i)))),
       textBlock(i.description),
       h('div', { class: 'card-actions' },
         homeworkToggle({
