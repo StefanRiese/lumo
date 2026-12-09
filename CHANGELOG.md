@@ -6,6 +6,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+## [0.30.0] – 2026-12-09
+
 ### Added
 - Grades get a full date with the year (`fullDate`, `YYYY-MM-DD`) when they are loaded from the
   Schulportal. Some schools show grade dates without a year („So, 15.11.“); Lumo adds the year of
