@@ -913,7 +913,7 @@ regular lessons of WebUntis (current and next week), `text` is German.
     {"id": "2219", "date": "2026-11-09", "periods": "3", "topic": "Brüche",
      "description": "…", "homework": "S. 45 Nr. 3–5", "homeworkDone": false, "attendance": "anwesend"}
   ],
-  "grades": [{"name": "1. Klassenarbeit", "date": "12.09.2026", "mark": "2", "comment": null}],
+  "grades": [{"name": "1. Klassenarbeit", "date": "Sa, 12.09.", "fullDate": "2026-09-12", "mark": "2", "comment": null}],
   "exams": [{"name": "2. Klassenarbeit", "value": "03.12.2026"}],
   "attendance": {"Fehlstunden": "2", "davon entschuldigt": "2"}
 }
@@ -921,7 +921,10 @@ regular lessons of WebUntis (current and next week), `text` is German.
 
 `history` is the lesson history, newest first; `description` and `homework` are **HTML**.
 `grades[].date` and `exams[].value` are text as delivered by the portal (format differs between
-schools). `attendance` contains the portal's labels and values.
+schools; some leave out the year, e.g. `"Sa, 12.09."`). `grades[].fullDate` is the grade's date as
+`YYYY-MM-DD`: a year in `date` is kept, a missing one is added when the course pages are loaded
+(the latest such day up to a week ahead, preferring the year whose weekday matches the one in
+`date`); `null` if `date` has no day and month. `attendance` contains the portal's labels and values.
 
 ### CourseGrades
 

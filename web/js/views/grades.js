@@ -1,6 +1,7 @@
 import { h, empty } from '../dom.js';
 import { pageHeader } from './common.js';
 import { courseStyle } from '../colors.js';
+import { parseYmd, shortDateYear } from '../format.js';
 
 export const title = 'Noten';
 
@@ -42,7 +43,7 @@ export function gradeTable(grades) {
       h('th', null, 'Leistung'), h('th', null, 'Datum'), h('th', { class: 'num' }, 'Note'))),
     h('tbody', null, grades.map((g) => h('tr', null,
       h('td', null, g.name, g.comment ? h('div', { class: 'muted' }, g.comment) : null),
-      h('td', { class: 'nowrap' }, g.date),
+      h('td', { class: 'nowrap' }, g.fullDate ? shortDateYear(parseYmd(g.fullDate)) : g.date),
       h('td', { class: 'num grade' }, g.mark)))));
 }
 

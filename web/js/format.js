@@ -49,6 +49,11 @@ export function shortDate(date) {
   return `${WEEKDAYS_SHORT[date.getDay()]}, ${date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })}`;
 }
 
+/** "Mo, 09.11.2026" */
+export function shortDateYear(date) {
+  return `${WEEKDAYS_SHORT[date.getDay()]}, ${numericDate(date)}`;
+}
+
 /** "09.11.2026" */
 export function numericDate(date) {
   return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });

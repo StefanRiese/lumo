@@ -196,11 +196,50 @@ LessonEntry _mapEntry(lanis.CurrentEntry e) => LessonEntry(
   attendance: _text(e.presence),
 );
 
-List<Grade> _grades(lanis.DetailedLesson d) => [
+final _gradeDate = RegExp(r'(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2}(?!\d))?');
+const _weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+
+/// The full date ("YYYY-MM-DD") of a grade date as the portal delivers it.
+/// Some schools leave out the year ("So, 15.11."): grades lie in the past, so
+/// it is the latest such day up to a week after [today] (entries made a
+/// little ahead), preferring one whose weekday matches a leading "Mo"…"So".
+/// A year in the text is kept. Null without a valid day and month.
+String? gradeFullDate(String text, DateTime today) {
+  final m = _gradeDate.firstMatch(text);
+  if (m == null) return null;
+  final day = int.parse(m[1]!);
+  final month = int.parse(m[2]!);
+  DateTime? valid(int year) {
+    final d = DateTime(year, month, day);
+    return d.year == year && d.month == month && d.day == day ? d : null;
+  }
+
+  if (m[3] case final y?) {
+    final year = int.parse(y);
+    return valid(year < 100 ? 2000 + year : year)?.let(_ymd);
+  }
+  final latest = DateTime(today.year, today.month, today.day + 7);
+  final candidates = [
+    for (var year = today.year + 1; year >= today.year - 3; year--)
+      if (valid(year) case final d? when !d.isAfter(latest)) d,
+  ];
+  if (candidates.isEmpty) return null;
+  final prefix = text.trim().length >= 2 ? text.trim().substring(0, 2) : '';
+  final weekday = _weekdays.indexOf(prefix) + 1; // 0: no weekday given
+  final match = candidates.where((d) => d.weekday == weekday).firstOrNull;
+  return _ymd(match ?? candidates.first);
+}
+
+String _ymd(DateTime d) =>
+    '${d.year.toString().padLeft(4, '0')}-'
+    '${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+List<Grade> _grades(lanis.DetailedLesson d, DateTime today) => [
   for (final m in d.marks)
     Grade(
       name: _name(m.name),
       date: _name(m.date),
+      fullDate: gradeFullDate(_name(m.date), today),
       mark: _name(m.mark),
       comment: _text(m.comment),
     ),
@@ -210,23 +249,28 @@ List<Exam> _exams(lanis.DetailedLesson d) => [
   for (final x in d.exams) Exam(name: _name(x.name), value: _text(x.value)),
 ];
 
-CourseDetails mapCourseDetails(lanis.DetailedLesson d) => CourseDetails(
-  course: Course(
-    id: courseKey(d.courseID),
-    name: _name(d.name),
-    teachers: _teachers(d.teachers),
-  ),
-  history: [for (final e in d.history) _mapEntry(e)],
-  grades: _grades(d),
-  exams: _exams(d),
-  attendance: {
-    for (final MapEntry(:key, :value) in d.attendances.entries)
-      _name(key): _name(value),
-  },
-);
+/// [today] completes grade dates without a year (see [gradeFullDate]).
+CourseDetails mapCourseDetails(lanis.DetailedLesson d, DateTime today) =>
+    CourseDetails(
+      course: Course(
+        id: courseKey(d.courseID),
+        name: _name(d.name),
+        teachers: _teachers(d.teachers),
+      ),
+      history: [for (final e in d.history) _mapEntry(e)],
+      grades: _grades(d, today),
+      exams: _exams(d),
+      attendance: {
+        for (final MapEntry(:key, :value) in d.attendances.entries)
+          _name(key): _name(value),
+      },
+    );
 
-CourseGrades mapCourseGrades(Course course, lanis.DetailedLesson d) =>
-    CourseGrades(course: course, grades: _grades(d), exams: _exams(d));
+CourseGrades mapCourseGrades(
+  Course course,
+  lanis.DetailedLesson d,
+  DateTime today,
+) => CourseGrades(course: course, grades: _grades(d, today), exams: _exams(d));
 
 extension _Let<T> on T {
   R let<R>(R Function(T) f) => f(this);

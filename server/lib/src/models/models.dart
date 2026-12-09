@@ -451,8 +451,14 @@ class LessonEntry {
 class Grade {
   final String name;
 
-  /// Date as delivered by SPH (format varies by school, e.g. "12.09.2026").
+  /// Date as delivered by SPH (format varies by school, e.g. "12.09.2026" or
+  /// "So, 15.11." without a year). Kept unchanged: notifications identify a
+  /// grade by it.
   final String date;
+
+  /// [date] as "YYYY-MM-DD", the year added when the portal leaves it out
+  /// (see `gradeFullDate`); null if [date] has no day and month.
+  final String? fullDate;
   final String mark;
   final String? comment;
 
@@ -460,12 +466,14 @@ class Grade {
     required this.name,
     required this.date,
     required this.mark,
+    this.fullDate,
     this.comment,
   });
 
   factory Grade.fromJson(Map<String, Object?> j) => Grade(
     name: j['name'] as String,
     date: j['date'] as String,
+    fullDate: j['fullDate'] as String?,
     mark: j['mark'] as String,
     comment: j['comment'] as String?,
   );
@@ -473,6 +481,7 @@ class Grade {
   Map<String, Object?> toJson() => {
     'name': name,
     'date': date,
+    'fullDate': fullDate,
     'mark': mark,
     'comment': comment,
   };

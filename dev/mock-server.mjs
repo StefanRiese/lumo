@@ -225,10 +225,10 @@ const homework = [
 ];
 
 const gradesByCourse = {
-  101: { grades: [{ name: 'Lernkontrolle 1', date: '18.09.2026', mark: '2', comment: null },
-    { name: 'Hausaufgabenüberprüfung', date: '14.10.2026', mark: '1-', comment: 'sehr sorgfältig' }],
+  101: { grades: [{ name: 'Lernkontrolle 1', date: 'Fr, 18.09.', fullDate: '2026-09-18', mark: '2', comment: null },
+    { name: 'Hausaufgabenüberprüfung', date: '14.10.2026', fullDate: '2026-10-14', mark: '1-', comment: 'sehr sorgfältig' }],
   exams: [{ name: 'Klassenarbeit 1', value: '02.12.2026' }] },
-  102: { grades: [{ name: 'Diktat', date: '25.09.2026', mark: '3+', comment: null }],
+  102: { grades: [{ name: 'Diktat', date: '25.09.2026', fullDate: '2026-09-25', mark: '3+', comment: null }],
     exams: [{ name: 'Klassenarbeit 1', value: '20.11.2026' }] },
   103: { grades: [{ name: 'Vokabeltest Unit 1', date: '01.10.2026', mark: '2+', comment: null }], exams: [] },
   104: { grades: [], exams: [{ name: 'Lernkontrolle', value: '27.11.2026' }] },

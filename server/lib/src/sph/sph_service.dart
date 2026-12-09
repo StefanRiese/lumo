@@ -104,12 +104,13 @@ class SphService {
         final details = <String, CourseDetails>{};
         final grades = <CourseGrades>[];
         final byEntry = <String, Homework>{};
+        final today = _now();
         for (final l in lessons) {
           final page = await _loadDetails(l);
           final course = mapCourse(l);
           courses.add(course);
-          details[course.id] = mapCourseDetails(page);
-          grades.add(mapCourseGrades(course, page));
+          details[course.id] = mapCourseDetails(page, today);
+          grades.add(mapCourseGrades(course, page, today));
           for (final h in mapHomeworkHistory(l, page)) {
             byEntry['${h.courseId}/${h.entryId}'] = h;
           }
@@ -130,7 +131,7 @@ class SphService {
   Future<CourseDetails> courseDetails(String courseId) =>
       _run(SphFeature.lessons, () async {
         final lesson = await _findLesson(courseId);
-        return mapCourseDetails(await _loadDetails(lesson));
+        return mapCourseDetails(await _loadDetails(lesson), _now());
       });
 
   static final _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');

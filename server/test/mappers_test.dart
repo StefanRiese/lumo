@@ -133,11 +133,56 @@ void main() {
   });
 
   test('mapCourseDetails includes grades, exams and history', () {
-    final d = mapCourseDetails(sampleDetails(sampleLessons().first));
+    final d = mapCourseDetails(
+      sampleDetails(sampleLessons().first),
+      DateTime(2026, 12, 9),
+    );
     expect(d.grades.single.mark, '2+');
+    expect(d.grades.single.date, '01.10.2026');
+    expect(d.grades.single.fullDate, '2026-10-01');
     expect(d.exams.single.value, '15.12.2026');
     expect(d.history.single.homework, 'S. 12 Nr. 3');
     expect(d.attendance, {'fehlende Stunden': '0'});
+  });
+
+  group('gradeFullDate', () {
+    final today = DateTime(2026, 12, 9);
+
+    test('keeps a year the portal delivers', () {
+      expect(gradeFullDate('12.09.2026', today), '2026-09-12');
+      expect(gradeFullDate('Fr, 12.09.25', today), '2025-09-12');
+    });
+
+    test('adds the year of the latest such day that is not in the future', () {
+      expect(gradeFullDate('So, 15.11.', today), '2026-11-15');
+      expect(gradeFullDate('Mo, 26.10.', today), '2026-10-26');
+      // February lies after December 9th this year: last school year's February
+      expect(gradeFullDate('10.02.', today), '2026-02-10');
+      // up to a week ahead still counts as this year
+      expect(gradeFullDate('14.12.', today), '2026-12-14');
+      expect(gradeFullDate('20.12.', today), '2025-12-20');
+    });
+
+    test('around the turn of the year', () {
+      final january = DateTime(2027, 1, 12);
+      expect(gradeFullDate('Fr, 18.12.', january), '2026-12-18');
+      expect(gradeFullDate('Mo, 11.01.', january), '2027-01-11');
+    });
+
+    test('the weekday decides between candidate years', () {
+      // 15.11. was a Sunday in 2026 and a Saturday in 2025
+      expect(gradeFullDate('Sa, 15.11.', today), '2025-11-15');
+    });
+
+    test('29 February only in leap years', () {
+      expect(gradeFullDate('29.02.', today), '2024-02-29');
+    });
+
+    test('null without day and month', () {
+      expect(gradeFullDate('', today), isNull);
+      expect(gradeFullDate('2. Halbjahr', today), isNull);
+      expect(gradeFullDate('31.02.', today), isNull);
+    });
   });
 
   test('models serialise to JSON', () {
