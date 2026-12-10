@@ -34,44 +34,22 @@ light or dark mode of the device.
 
 ## Features
 
-- Logs in to Schulportal Hessen and keeps all data in sync in the background (substitutions and
-  homework every 15 min, grades and course pages every 2 h, during active hours)
-- Pages open right away from the stored data – also after a restart and while the portal is
-  down; open pages update themselves when new data arrives
-- Works with student and **parent accounts** (Stundenplan, Mein Unterricht, Hausaufgaben read-only,
-  Noten, Kalender – what the portal offers the account)
-- **Several children** on one server: add Schulportal accounts under *Einstellungen → + Kind*
-  and switch between them in the top bar; every child has own data, filters, colors
-  and (optional) Caseda / WebUntis login; notifications name the child
-- **Status LEDs** in the top bar show the connection and health of the server, the Schulportal,
-  school meals, WebUntis, ntfy and the update check (green / yellow / red / gray); a click shows
-  the details of all children
-- Heute, Stundenplan (A/B weeks), Vertretungen, Hausaufgaben (mark as done in the portal),
-  Noten, Fächer / course pages, Kalender with filters; consistent subject colors
-- Substitution plan of the whole school with a permanent filter for the own classes (also
-  hides types such as „Pausenaufsicht“ and notices such as „Allgemein“), plus search and
-  filters on the page; Heute shows substitutions in the lessons of the own classes only
-- Optional second source for substitutions: **WebUntis** (a class account is enough). Entries
-  that exist in both sources are completed (original teacher struck through, substitute, room
-  change), entries only WebUntis has – e.g. for later days – are added and marked; the timetable
-  is compared as well: the page Stundenplan warns if Schulportal and WebUntis differ
-- School meals from **Caseda Schulmenü** (read-only): ordered meals day by day on the page
-  Schulessen, today's meal on Heute, balance with a low-balance hint – ordering stays with Caseda
-- Push notifications (ntfy) about new substitutions, homework and grades – from the server,
-  so they also arrive while the phone is off
-- Setup and all settings in the web UI (school search, login test, password, sync,
-  notifications, one tab per child with Schulportal / WebUntis / school meals login, network,
-  restart of the server); responsive, dark mode, installable as an app that reloads itself after
-  a server update
-- Updates from the web UI: the server checks GitHub for new releases and installs them
-- REST API with live updates (Server-Sent Events) for own scripts and Home Assistant
-  ([docs/API.md](docs/API.md)); when something fails, the log (`journalctl -u lumo`) says what and
-  where
-- **Home Assistant**: the integration [ha-lumo](https://github.com/StefanRiese/ha-lumo) (own
-  repository) shows the data as entities; the server announces itself in the network
-  (mDNS `_lumo._tcp`, with a stable server id), so Home Assistant finds it by itself
-- Linux server (systemd service in a Proxmox LXC container) and desktop apps for Windows
-  (single exe, tray icon) and macOS (universal app, menu bar icon)
+- **All school data in one place:** Heute, Stundenplan, Vertretungen, Hausaufgaben, Noten,
+  Fächer, Kalender – synced in the background, so pages open right away, even while the portal
+  is down
+- **Push notifications** (ntfy) about new substitutions, homework and grades
+- **Several children** on one server, switched in the top bar; student and parent accounts
+- **Substitution filter** for the own classes
+- Optional: **WebUntis** as a second source for substitutions and **Caseda Schulmenü** for
+  school meals (both read-only)
+- **Setup, settings and updates in the browser**; light and dark mode, installable as an app
+- **REST API** with live updates ([docs/API.md](docs/API.md)) and a
+  [Home Assistant integration](https://github.com/StefanRiese/ha-lumo) that finds the server by
+  itself
+- Runs as a Linux service (e.g. Proxmox LXC) or as a desktop app for Windows and macOS
+
+Details: [web/README.md](web/README.md) (web UI), [server/README.md](server/README.md) (server
+and configuration).
 
 ## Project structure
 

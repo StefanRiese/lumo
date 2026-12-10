@@ -76,6 +76,11 @@ course:
   disappears right away; a toast offers „Rückgängig“ for 6 seconds.
 - Heute: open homework of the last 14 days (older ones are linked), loaded after the page.
 - Fächer: open-homework badges per course, loaded after the page.
+- Every homework entry has a copy button in its upper right corner: it copies course, date, topic and
+  homework as plain text to the clipboard (Hausaufgaben, Heute, course page).
+
+Noten shows grade dates with the year (`fullDate`); servers before 0.30.0 only deliver the
+portal's `date`, which is shown as it is.
 
 Subject colors (`js/colors.js`): one assignment for the whole app. Color keys are the timetable
 subjects (often abbreviations like „M“, „BIO“); courses („Mathematik 05eg“) are matched to them

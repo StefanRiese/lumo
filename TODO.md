@@ -6,6 +6,7 @@
 - [ ] WebUntis: after the Schulportal adds an entry that WebUntis had supplied, one extra notification is possible
 
 ## Done
+- [x] grade dates with the year (`fullDate`, 0.30.0) and a copy button for homework (0.29.0, 0.29.1); LXC container on 0.30.0 (2026-12-10)
 - [x] server identity (UUID) in `/healthz` and the mDNS record, `/healthz` reports version and setup state (0.27.0, 0.28.0; used by ha-lumo 0.5.x)
 - [x] liblanis 0.3.4 and sqlite3 3.9.2 (0.27.1)
 - [x] parent account checked against the real portal with liblanis 0.2.1 (courses, homework, grades, Stundenplan; fixes in 0.26.2 and 0.26.3)
