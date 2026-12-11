@@ -674,6 +674,21 @@ void main() {
       expect(periods(await subs('?alle=1')), ['3', '5', '2']);
     });
 
+    test('substitutions: past days of the cached plan are left out', () async {
+      Future<List<Object?>> dates([String q = '']) async {
+        final b = await body(
+          await send('GET', '/api/substitutions$q', cookie: cookie),
+        );
+        return [for (final d in b['data'] as List) (d as Map)['date']];
+      }
+
+      expect(await dates(), unorderedEquals(['2026-11-10', '2026-11-11']));
+      // The next morning, before a new sync: the plan still has 10.11.
+      now = DateTime(2026, 11, 11, 6, 5);
+      expect(await dates(), ['2026-11-11']);
+      expect(await dates('?alle=1'), ['2026-11-11']);
+    });
+
     test('URL filters like on the web UI pages', () async {
       Future<Map<String, dynamic>> get(String path) async =>
           body(await send('GET', path, cookie: cookie));

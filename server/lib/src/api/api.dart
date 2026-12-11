@@ -757,9 +757,17 @@ class Api {
     }.contains(request.url.queryParameters['alle']);
     if (value is! List<SubstitutionDay>) return const {};
     // WebUntis (second source) adds what the Schulportal plan does not have.
-    final plan = untisEnabled
+    final merged = untisEnabled
         ? mergeUntis(value, cache.peek<UntisSnapshot>(CacheKeys.untis))
         : value;
+    // Past days: the cached plan is from the last sync (none at night), so
+    // in the morning it can still start with yesterday.
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    final plan = [
+      for (final d in merged)
+        if (!DateTime(d.date.year, d.date.month, d.date.day).isBefore(today)) d,
+    ];
     // URL filters (klasse, art, ohne_art, suche, von, bis) on top.
     List<SubstitutionDay> query(List<SubstitutionDay> days) =>
         filterSubstitutionsByQuery(days, request.url.queryParameters) ?? days;

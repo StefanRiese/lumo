@@ -152,7 +152,9 @@ Endpoints of portal areas that are not enabled for the account answer
 
 The portal's plan contains **all classes** of the school. The server applies the permanent
 filter from the [settings](#get-apisettings-put-apisettings) (`substitutionFilter`: own classes,
-hidden types) and adds a `filter` field to the envelope:
+hidden types) and adds a `filter` field to the envelope. Days before today are always left out
+(also with `?alle=1`): before the first sync of the morning, the cached plan can still start
+with yesterday.
 
 ```json
 {
