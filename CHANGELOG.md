@@ -6,6 +6,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+## [0.30.1] – 2026-12-11
+
 ### Fixed
 - Vertretungen and Heute no longer show yesterday's substitutions in the morning. The sync pauses
   at night (22–6 h), so the cached plan still started with the previous day; days before today
