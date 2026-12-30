@@ -19,6 +19,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 - WebUntis: with parallel groups (for example religion and ethics) a cancelled lesson could be
   missing or show the data of the other group.
 - The class filter treats „5eG“ and „05eG“ as the same class.
+- The app shows current data when it is opened again after a while in the background, after an
+  interrupted connection and after midnight.
 - After changing an account to another person, data of the old account could appear again.
 - „heute“ and „morgen“ in notifications were wrong on the days the clock changes.
 - WebUntis, Caseda and the school list: a connection that stopped halfway blocked the background sync.

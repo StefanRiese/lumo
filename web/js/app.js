@@ -75,6 +75,13 @@ let liveKeys = new Set();
 /** @type {EventSource | null} */
 let events = null;
 let liveTimer = null;
+let reconnectTimer = null;
+let dayTimer = null;
+let shownDay = new Date().toDateString();
+let hiddenAt = 0;
+/** After this time in the background the page is brought up to date. */
+const STALE_AFTER_MS = 60e3;
+const RECONNECT_MS = 15e3;
 /** Connection and health LEDs in the top bar. @type {ReturnType<typeof createStatus> | null} */
 let statusLeds = null;
 
@@ -344,7 +351,16 @@ async function renderRoute({ focus = true, quiet = false } = {}) {
 /** Follows /api/events: re-renders the page when its data changed on the server. */
 function startLive() {
   stopLive();
+  connectLive();
+  clearInterval(dayTimer);
+  dayTimer = setInterval(checkDay, 60e3);
+}
+
+/** (Re)connects the event stream; the page keeps the keys it follows. */
+function connectLive({ missed = false } = {}) {
   if (typeof EventSource === 'undefined') return;
+  events?.close();
+  clearTimeout(reconnectTimer);
   events = new EventSource(scoped('/api/events'));
   const parse = (e) => {
     try {
@@ -353,6 +369,19 @@ function startLive() {
       return null;
     }
   };
+  // After an interruption, updates may have been missed.
+  events.addEventListener('open', () => {
+    if (missed) scheduleLiveRender();
+    missed = true;
+  });
+  // The browser reconnects by itself unless the server refused the stream
+  // (e.g. an error page of the proxy during a restart): then try again here.
+  events.addEventListener('error', (e) => {
+    if (e.target !== events || events.readyState !== EventSource.CLOSED) return;
+    setSyncing(false);
+    clearTimeout(reconnectTimer);
+    reconnectTimer = setTimeout(() => connectLive({ missed: true }), RECONNECT_MS);
+  });
   events.addEventListener('update', (e) => {
     const msg = parse(e);
     if (msg && liveKeys.has(msg.key)) scheduleLiveRender();
@@ -370,8 +399,33 @@ function stopLive() {
   events?.close();
   events = null;
   clearTimeout(liveTimer);
+  clearTimeout(reconnectTimer);
+  clearInterval(dayTimer);
   liveKeys = new Set();
 }
+
+/** "Heute" and "morgen" are wrong after midnight, also without new data. */
+function checkDay() {
+  const today = new Date().toDateString();
+  if (today === shownDay) return;
+  shownDay = today;
+  scheduleLiveRender();
+}
+
+// Phones freeze an app in the background: the connection is often dead without
+// an error, and the page shows the state of hours ago.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    return;
+  }
+  if (!shell || !events) return;
+  if (Date.now() - hiddenAt >= STALE_AFTER_MS || events.readyState === EventSource.CLOSED) {
+    connectLive();
+    scheduleLiveRender();
+  }
+  checkDay();
+});
 
 /** Several updates arrive together during a sync: render once. */
 function scheduleLiveRender() {
