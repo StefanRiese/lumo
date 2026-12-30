@@ -66,22 +66,36 @@ lumo/
 
 ```sh
 curl -fsSLO https://raw.githubusercontent.com/StefanRiese/lumo/main/deploy/install.sh
-bash install.sh
+bash install.sh                                # 1. Lumo itself
+bash /opt/lumo/deploy/install.sh --https       # 2. HTTPS (optional, needed for notifications)
 ```
 
-Then open the setup link that `install.sh` prints and set up school, Schulportal login and the
-web UI password in the browser. More children are added later under *Einstellungen → + Kind*. Full guide: [deploy/README.md](deploy/README.md).
+| Command | Sets up |
+|---|---|
+| `install.sh` | Lumo with its system user, configuration and service, updates from the web UI, the name `<hostname>.local` |
+| `install.sh --https [NAME]` | nginx, a certificate with automatic renewal, a page that helps to set up the devices |
+
+After the first command, open the setup link that it prints and set up school, Schulportal login and
+the web UI password in the browser. More children are added later under *Einstellungen → + Kind*.
+
+HTTPS is a separate step because it uses ports 80 and 443 and is not needed behind an existing
+reverse proxy or with Tailscale. Run it once; updates keep the certificate. Choose the name
+before setting up the devices, because a new name means trusting a new certificate on each of them:
+
+- without `NAME`: `https://<hostname>.local`, works in the home network without further settings;
+- `--https lumo.home`: needs a DNS entry in the router (`lumo.home` → IP address of the server). Use
+  this to open Lumo over a VPN such as WireGuard too, where `.local` names usually do not work;
+  the VPN profile must use the router as its DNS server.
+
+The certificate also covers the IP address of the server, so give it a fixed one in the router.
+Then set up each device: [Notifications on the phone](#notifications-on-the-phone).
+Full guide: [deploy/README.md](deploy/README.md).
 
 ## Notifications on the phone
 
-Browsers allow notifications only over HTTPS. Set it up once on the server (Linux installation):
-
-```sh
-bash /opt/lumo/deploy/install.sh --https
-```
-
-The command prints the address, normally `<hostname>.local` (`lumo.local` below). Then, once on
-every device in the same network:
+Browsers allow notifications only over HTTPS: run `install.sh --https` on the server first (see
+[Installation](#installation-proxmox-lxc--debian)). It prints the address, `lumo.local` in the steps
+below. Then, once on every device in the same network:
 
 **iPhone / iPad** (iOS 16.4 or newer)
 
