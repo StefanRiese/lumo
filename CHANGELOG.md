@@ -6,6 +6,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+## [0.32.0] – 2026-12-30
+
 ### Added
 - Notification when the school meals balance (Caseda) falls below the limit, with the amount:
   *Einstellungen → Benachrichtigungen → Guthaben Schulessen*. Once each time it falls below, again
