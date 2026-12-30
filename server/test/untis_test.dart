@@ -173,7 +173,7 @@ void main() {
             period: '6',
             type: 'Vertretung',
             className: '05eG',
-            subject: 'D',
+            subject: 'M',
             teacher: 'ABC',
             substitute: 'DEF',
             note: 'Buch',
@@ -227,6 +227,51 @@ void main() {
       final plain = mergeUntis([base], snap, enrich: false);
       expect(plain.single.entries.first.source, isNull);
       expect(plain.single.entries, hasLength(2));
+    });
+
+    test('parallel groups keep their own entries', () {
+      Substitution s(String subject) => Substitution(
+        period: '3 - 4',
+        type: 'Entfall',
+        className: '05eG',
+        subject: subject,
+      );
+      UntisChange c(String subject, String period) => UntisChange(
+        date: DateTime(2026, 11, 11),
+        period: period,
+        start: '09:45',
+        end: '11:20',
+        type: 'Entfall',
+        subject: subject,
+        teacher: 'T$subject',
+      );
+      List<Substitution> merge(List<Substitution> a, List<UntisChange> b) =>
+          mergeUntis([
+            SubstitutionDay(
+              date: DateTime(2026, 11, 11),
+              entries: a,
+              notices: const [],
+            ),
+          ], UntisSnapshot(className: '5eG', changes: b)).single.entries;
+
+      // Religion is in the plan, ethics is not: it must not get lost.
+      var merged = merge([s('REV')], [c('ETH', '3 - 4'), c('REV', '3 - 4')]);
+      expect(merged.map((e) => (e.subject, e.teacher, e.source)), [
+        ('REV', 'TREV', combinedSource),
+        ('ETH', 'TETH', 'WebUntis'),
+      ]);
+      // Each entry is completed by its own lesson, whatever the order.
+      merged = merge([s('REV'), s('ETH')], [c('ETH', '3 - 4'), c('REV', '3')]);
+      expect(merged.map((e) => (e.subject, e.teacher)), [
+        ('REV', 'TREV'),
+        ('ETH', 'TETH'),
+      ]);
+      // Single lessons in WebUntis, a double lesson in the plan.
+      merged = merge([s('REV')], [c('REV', '3'), c('REV', '4')]);
+      expect(merged, hasLength(1));
+      // Different spelling of the subject.
+      merged = merge([s('Mathematik')], [c('M', '3 - 4')]);
+      expect(merged, hasLength(1));
     });
 
     test('nothing to add returns the plan itself', () {

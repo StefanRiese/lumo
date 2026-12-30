@@ -7,6 +7,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 ## [Unreleased]
 
 ### Fixed
+- WebUntis: with parallel groups (for example religion and ethics) a cancelled lesson could be
+  missing or show the data of the other group.
 - The class filter treats „5eG“ and „05eG“ as the same class.
 - „heute“ and „morgen“ in notifications were wrong on the days the clock changes.
 

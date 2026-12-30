@@ -35,7 +35,7 @@ String _norm(String? s) =>
 
 /// "M" and "Mathematik", "PoWi" and "powi" are the same subject; a missing
 /// name is not a difference.
-bool _sameSubject(String? a, String? b) {
+bool sameSubject(String? a, String? b) {
   final x = _norm(a), y = _norm(b);
   return x.isEmpty || y.isEmpty || x.startsWith(y) || y.startsWith(x);
 }
@@ -111,14 +111,14 @@ List<TimetableDifference> compareTimetables(
         // Parallel groups (religion / ethics, …): the class account shows all
         // of them, the own group cannot be told apart.
         continue;
-      } else if (!match.any((p) => _sameSubject(p.subject, u.subject))) {
+      } else if (!match.any((p) => sameSubject(p.subject, u.subject))) {
         add(
           weekday,
           u.start,
           '$label: Schulportal ${match.first.subject ?? '—'}, WebUntis ${u.subject ?? '—'}',
         );
       } else if (!match.any(
-        (p) => _sameSubject(p.subject, u.subject) && _sameRoom(p.room, u.room),
+        (p) => sameSubject(p.subject, u.subject) && _sameRoom(p.room, u.room),
       )) {
         add(
           weekday,
