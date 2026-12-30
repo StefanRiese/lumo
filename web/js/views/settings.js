@@ -173,13 +173,28 @@ export async function render(ctx) {
   const row = h('div', { class: 'settings-float-row' }, status, discard, submit);
   const float = h('div', { class: 'settings-float', role: 'status', hidden: true }, message.el, row);
 
-  const root = h('form', { class: 'settings-page' },
+  const root = h('form', { class: 'settings-page', novalidate: true },
     pageHeader('Einstellungen'),
     h('p', { class: 'hint' }, 'Alles auf einer Seite. Gilt für alle Geräte und wird auf dem Server gespeichert.'),
     tabs,
     restartNotice,
     panels.allgemein, panels.konto, panels.neu, panels.entwickler,
     float);
+
+  /** First changed field with an invalid value; unchanged ones are the server's business. */
+  const invalidField = () => {
+    for (const tab of ['allgemein', 'konto']) {
+      for (const el of panels[tab].querySelectorAll('input, select, textarea')) {
+        if (el.validity.valid || el.value === el.defaultValue) continue;
+        const hidden = el.closest('[hidden]');
+        if (hidden && hidden !== panels[tab]) continue; // e.g. WebUntis switched off
+        const label = el.getAttribute('aria-label')
+          ?? el.closest('.field')?.querySelector('.field-label, label')?.textContent ?? 'ungültiger Wert';
+        return { el, tab, label };
+      }
+    }
+    return null;
+  };
 
   let saving = false;
   let leaving = false;
@@ -223,9 +238,19 @@ export async function render(ctx) {
   root.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (saving || !form.dirty()) return;
+    // Not the browser's own check: it cannot show a problem on a hidden tab
+    // and would block saving without a message.
+    const bad = invalidField();
+    if (bad) {
+      show(bad.tab);
+      bad.el.reportValidity();
+      say('error', new ApiError(400, 'bad_request', `Bitte die Eingabe prüfen: ${bad.label}`));
+      return;
+    }
     const problem = form.firstProblem();
     if (problem) {
-      say('error', new ApiError(400, 'bad_request', problem));
+      if (problem.tab) show(problem.tab);
+      say('error', new ApiError(400, 'bad_request', problem.text));
       return;
     }
     saving = true;

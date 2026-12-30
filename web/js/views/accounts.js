@@ -143,7 +143,7 @@ function accountFields({ account = null, defaultSchool, onChange = () => {}, hea
           : null,
       }));
       form.add('account', 'passwords', () => passwords.map((i) => i.value).join(''), { secret: true });
-      form.validate(() => this.problem());
+      form.validate(() => this.problem(), 'konto');
       form.onSaved(() => {
         for (const i of passwords) i.value = '';
       });

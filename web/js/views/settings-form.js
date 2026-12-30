@@ -57,14 +57,15 @@ export function createForm() {
       for (const fn of afterSave) fn();
     },
 
-    /** [fn] returns a German problem text, or null if the input is fine. */
-    validate(fn) {
-      validators.push(fn);
+    /** [fn] returns a German problem text, or null if the input is fine; [tab]: where the fields are. */
+    validate(fn, tab) {
+      validators.push({ fn, tab });
     },
+    /** First problem as {text, tab}, or null. */
     firstProblem() {
-      for (const fn of validators) {
-        const problem = fn();
-        if (problem) return problem;
+      for (const { fn, tab } of validators) {
+        const text = fn();
+        if (text) return { text, tab };
       }
       return null;
     },

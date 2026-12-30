@@ -508,7 +508,7 @@ export function accessGroup({ form, v, desktop }) {
     if (next.value.length < 8) return 'Das neue Passwort muss mindestens 8 Zeichen haben.';
     if (next.value !== repeat.value) return 'Die beiden neuen Passwörter stimmen nicht überein.';
     return null;
-  });
+  }, 'allgemein');
   form.extra(() => (next.value ? { appPassword: next.value, currentPassword: current.value } : {}));
   form.onSaved(() => {
     for (const i of [current, next, repeat]) i.value = '';
