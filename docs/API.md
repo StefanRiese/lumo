@@ -193,7 +193,7 @@ into an API call by replacing the path:
 | Endpoint | Parameter | Effect |
 |---|---|---|
 | `/api/substitutions` | `suche` | text in period, type, subject, teachers, rooms, class, note |
-| | `klasse` | only entries of these classes (comma-separated, exact class, case-insensitive) |
+| | `klasse` | only entries of these classes (comma-separated, exact class, case and leading zeros do not matter: `5eG` = `05eG`) |
 | | `art` / `ohne_art` | only / without these types (comma-separated, e.g. `art=Fällt aus,Entfall`) |
 | | `von` / `bis` | only these days (`YYYY-MM-DD`; invalid → `400 bad_request`) |
 | | `alle=1` | without the permanent filter of the settings (the URL filters still apply) |

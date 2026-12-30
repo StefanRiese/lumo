@@ -37,5 +37,6 @@ export 'src/storage/settings_store.dart';
 export 'src/sync/cache_keys.dart';
 export 'src/sync/sync_service.dart';
 export 'src/update/update_service.dart';
+export 'src/util/class_names.dart';
 export 'src/util/failure.dart';
 export 'src/util/log_buffer.dart';

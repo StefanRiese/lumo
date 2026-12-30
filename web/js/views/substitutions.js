@@ -1,7 +1,7 @@
 import { api, errorMessage } from '../api.js';
 import { h, empty, icon, textBlock } from '../dom.js';
 import { parseYmd, relativeDay, longDate } from '../format.js';
-import { classesOf, matchesText, planValues } from '../substitution-filter.js';
+import { classesOf, matchesText, normClass, planValues } from '../substitution-filter.js';
 import { pageHeader, substitutionCard } from './common.js';
 
 export const title = 'Vertretungen';
@@ -29,7 +29,7 @@ export async function render(ctx) {
 
   const visible = (e) =>
     !filter.hiddenTypes.has(e.type?.trim() ?? '') &&
-    (!filter.className || classesOf(e.className).includes(filter.className)) &&
+    (!filter.className || classesOf(e.className).some((c) => normClass(c) === normClass(filter.className))) &&
     matchesText(e, filter.query);
 
   const setParam = (key, value) => {

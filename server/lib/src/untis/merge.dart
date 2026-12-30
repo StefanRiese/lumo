@@ -1,20 +1,17 @@
 import '../models/models.dart';
+import '../util/class_names.dart';
 import 'untis.dart';
 
 /// Source marker of an entry that exists in both sources.
 const combinedSource = 'Schulportal + WebUntis';
 
-/// "05eG" and "5eg" are the same class.
-String _normClass(String s) =>
-    s.trim().toLowerCase().replaceFirst(RegExp(r'^0+'), '');
-
 bool _sameClass(String? portalClasses, String untisClass) {
   if (portalClasses == null) return false;
-  final want = _normClass(untisClass);
+  final want = normalizeClass(untisClass);
   return portalClasses
       .split(RegExp(r'[,\s/]+'))
       .where((c) => c.isNotEmpty)
-      .any((c) => _normClass(c) == want);
+      .any((c) => normalizeClass(c) == want);
 }
 
 (int, int)? _range(String period) {

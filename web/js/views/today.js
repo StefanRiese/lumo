@@ -9,7 +9,7 @@ import {
   sourceBadge, substitutionCard, teacherChange, weekFor,
 } from './common.js';
 import { courseStyle, initColors, subjectStyle } from '../colors.js';
-import { classesOf } from '../substitution-filter.js';
+import { classesOf, normClass } from '../substitution-filter.js';
 
 export const title = 'Heute';
 
@@ -79,12 +79,12 @@ const same = (a, b) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLow
 
 /**
  * Whether substitution [s] belongs to lesson [l]: only with own classes set
- * in the settings, and only if the entry names one of them exactly, the
+ * in the settings, and only if the entry names one of them, the
  * periods overlap and – where both are known – the subject matches.
  */
 function belongsTo(s, l, ownClasses, from, to) {
   if (ownClasses.length === 0 || l.period == null) return false;
-  if (!classesOf(s.className).some((c) => ownClasses.some((o) => same(c, o)))) return false;
+  if (!classesOf(s.className).some((c) => ownClasses.some((o) => normClass(c) === normClass(o)))) return false;
   const r = periodRange(s.period);
   if (!r || r[0] > to || r[1] < from) return false;
   const subjects = [s.subject, s.previousSubject].filter(Boolean);

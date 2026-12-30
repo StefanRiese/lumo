@@ -636,8 +636,9 @@ async function handleApi(req, res, url) {
       if (!active || url.searchParams.get('alle') === '1') {
         return data(res, 'substitutions', allSubstitutions(child), { filter: { active: false, hidden: 0 } });
       }
-      const classesOf = (c) => (c ?? '').split(/[,;?/]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
-      const wanted = new Set(f.classes.map((c) => c.toLowerCase()));
+      const normClass = (c) => c.trim().toLowerCase().replace(/^0+(?=.)/, '');
+      const classesOf = (c) => (c ?? '').split(/[,;?/]+/).map(normClass).filter(Boolean);
+      const wanted = new Set(f.classes.map(normClass));
       const hiddenTypes = new Set(f.hiddenTypes.map((t) => t.toLowerCase()));
       const keep = (e) => {
         if (e.type && hiddenTypes.has(e.type.toLowerCase())) return false;

@@ -169,6 +169,11 @@ void main() {
       ]);
       expect(f.matches(s('05aG, 05eG')), isTrue);
       expect(f.matches(s('05kF?05eg')), isTrue);
+      expect(f.matches(s('5eG')), isTrue, reason: 'as in WebUntis');
+      expect(
+        const SubstitutionFilter(classes: ['5eG']).matches(s('05eG')),
+        isTrue,
+      );
       expect(f.matches(s('05e')), isFalse);
       expect(f.matches(s(null, 'Pausenaufsicht')), isFalse);
       expect(

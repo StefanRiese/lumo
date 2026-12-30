@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import '../storage/settings_store.dart';
+import '../util/class_names.dart';
 
 /// Filters from URL parameters, the same as on the web UI pages, so a page
 /// URL like `/kalender?suche=05eg` works as `/api/calendar?suche=05eg`.
@@ -35,7 +36,7 @@ List<SubstitutionDay>? filterSubstitutionsByQuery(
   List<SubstitutionDay> days,
   Map<String, String> q,
 ) {
-  final classes = _list(q['klasse']);
+  final classes = _list(q['klasse']).map(normalizeClass).toList();
   final types = _list(q['art']);
   final withoutTypes = _list(q['ohne_art']);
   final search = q['suche'];
@@ -57,7 +58,7 @@ List<SubstitutionDay>? filterSubstitutionsByQuery(
     if (classes.isNotEmpty &&
         !SubstitutionFilter.classesOf(
           s.className,
-        ).any((c) => classes.contains(c.toLowerCase()))) {
+        ).any((c) => classes.contains(normalizeClass(c)))) {
       return false;
     }
     return textMatches([

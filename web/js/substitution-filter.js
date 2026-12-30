@@ -6,21 +6,27 @@ export function classesOf(className) {
   return (className ?? '').split(/[,;?/]+/).map((c) => c.trim()).filter(Boolean);
 }
 
+/** Comparison form: "05eG" and "5eg" are the same class (like normalizeClass on the server). */
+export function normClass(name) {
+  return (name ?? '').trim().toLowerCase().replace(/^0+(?=.)/, '');
+}
+
 /** All classes, types and notice headings that occur in a plan. */
 export function planValues(days) {
-  const classes = new Set();
+  const classes = new Map();
   const types = new Set();
   const notices = new Set();
   for (const d of days) {
     for (const e of d.entries) {
-      for (const c of classesOf(e.className)) classes.add(c);
+      // One entry per class, also if WebUntis writes it differently.
+      for (const c of classesOf(e.className)) if (!classes.has(normClass(c))) classes.set(normClass(c), c);
       if (e.type?.trim()) types.add(e.type.trim());
     }
     for (const n of d.notices) if (n.title?.trim()) notices.add(n.title.trim());
   }
   const byName = (a, b) => a.localeCompare(b, 'de');
   return {
-    classes: sortClasses([...classes]),
+    classes: sortClasses([...classes.values()]),
     types: [...types].sort(byName),
     notices: [...notices].sort(byName),
   };
@@ -40,8 +46,8 @@ export function matchesFilter(entry, { classes = [], showUnassigned = false, hid
   if (classes.length === 0) return true;
   const own = classesOf(entry.className);
   if (own.length === 0) return showUnassigned;
-  const wanted = new Set(classes.map(lower));
-  return own.some((c) => wanted.has(lower(c)));
+  const wanted = new Set(classes.map(normClass));
+  return own.some((c) => wanted.has(normClass(c)));
 }
 
 /** Free-text search over the visible fields of an entry. */

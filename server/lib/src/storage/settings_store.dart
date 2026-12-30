@@ -1,5 +1,6 @@
 import '../models/models.dart';
 import 'app_database.dart';
+import '../util/class_names.dart';
 
 /// Which entries of the substitution plan are shown and notified. The plan
 /// of Schulportal contains all classes of the school.
@@ -49,8 +50,8 @@ class SubstitutionFilter {
     if (classes.isEmpty) return true;
     final own = classesOf(s.className);
     if (own.isEmpty) return showUnassigned;
-    final wanted = {for (final c in classes) c.toLowerCase()};
-    return own.any((c) => wanted.contains(c.toLowerCase()));
+    final wanted = {for (final c in classes) normalizeClass(c)};
+    return own.any((c) => wanted.contains(normalizeClass(c)));
   }
 
   /// [days] with only the matching entries and notices, and how many
