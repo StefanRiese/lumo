@@ -219,7 +219,7 @@ void main() {
       final d = detectHomework([hw('1'), hw('2', done: true)], {});
       expect(d.pending.single.notification.title, 'Hausaufgabe Mathe');
       expect(d.pending.single.notification.message, 'Brüche:\nS. 12');
-      expect(d.pending.single.notification.clickPath, '/kurse/c1');
+      expect(d.pending.single.notification.clickPath, '/hausaufgaben');
 
       final again = detectHomework([hw('1', done: true)], d.current);
       expect(again.pending, isEmpty, reason: 'marking as done is no news');

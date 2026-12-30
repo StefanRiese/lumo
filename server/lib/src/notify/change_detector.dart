@@ -243,7 +243,7 @@ Detection detectHomework(List<Homework> items, Set<String> seen) {
         AppNotification(
           title: 'Hausaufgabe ${h.courseName}',
           message: text(h),
-          clickPath: '/kurse/${Uri.encodeComponent(h.courseId)}',
+          clickPath: '/hausaufgaben',
         ),
         {f},
       ),
@@ -287,7 +287,7 @@ Detection detectGrades(
               ? 'Neue Note: ${c.course.name}'
               : '${fresh.length} neue Noten: ${c.course.name}',
           message: fresh.map((e) => gradeLine(e.$1)).join('\n'),
-          clickPath: '/kurse/${Uri.encodeComponent(c.course.id)}',
+          clickPath: '/noten',
         ),
         {for (final e in fresh) e.$2},
       ),

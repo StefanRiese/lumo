@@ -16,6 +16,15 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 - Devices with notifications can be renamed (*Umbenennen*), for example to tell two iPhones apart. API:
   `PUT /api/push/subscriptions/{id}`.
 
+### Changed
+- Notifications about homework and grades open *Hausaufgaben* and *Noten* (before: the page of
+  the subject if there was only one).
+
+### Fixed
+- Tapping a notification while Lumo is open shows the page it is about (for example
+  *Schulessen* for the balance): the app now changes the page itself, because not every browser
+  lets the notification do it.
+
 ## [0.31.0] – 2026-12-30
 
 ### Added

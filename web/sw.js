@@ -29,14 +29,26 @@ self.addEventListener('notificationclick', (event) => {
 async function open(path) {
   let url = new URL(path || '/', self.location.origin);
   if (url.origin !== self.location.origin) url = new URL('/', self.location.origin);
-  const [client] = await self.clients.matchAll({ type: 'window' });
+  const [client] = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   if (client) {
+    await client.focus().catch(() => {}); // not allowed: the page still changes
+    // The page changes itself: client.navigate() does not work everywhere.
+    if (await tell(client, url.href)) return;
     try {
-      await client.focus();
       if (await client.navigate(url.href)) return;
     } catch {
       // not possible for this window: open a new one
     }
   }
   await self.clients.openWindow(url.href);
+}
+
+/** Asks the page (js/push.js) to open [url]; false if it does not answer. */
+function tell(client, url) {
+  return new Promise((resolve) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => resolve(true);
+    setTimeout(() => resolve(false), 1500);
+    client.postMessage({ type: 'open', url }, [port2]);
+  });
 }

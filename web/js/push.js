@@ -171,3 +171,16 @@ export async function syncPush() {
     // offline, or a child of the choice is gone: next start
   }
 }
+
+/** Opens the page of a notification that was tapped while the app is open (sent by sw.js). */
+export function openFromNotifications() {
+  if (!('serviceWorker' in navigator)) return;
+  navigator.serviceWorker.addEventListener('message', (e) => {
+    if (e.data?.type !== 'open') return;
+    const url = new URL(e.data.url, location.origin);
+    if (url.origin !== location.origin) return;
+    e.ports[0]?.postMessage('ok');
+    location.assign(url.href); // a full load: the link can belong to another child
+  });
+  navigator.serviceWorker.startMessages();
+}
