@@ -72,6 +72,33 @@ bash install.sh
 Then open the setup link that `install.sh` prints and set up school, Schulportal login and the
 web UI password in the browser. More children are added later under *Einstellungen → + Kind*. Full guide: [deploy/README.md](deploy/README.md).
 
+## Notifications on the phone
+
+Browsers allow notifications only over HTTPS. Set it up once on the server (Linux installation):
+
+```sh
+bash /opt/lumo/deploy/install.sh --https
+```
+
+The command prints the address, normally `<hostname>.local` (`lumo.local` below). Then, once on
+every device in the same network:
+
+**iPhone / iPad** (iOS 16.4 or newer)
+
+1. Open `http://lumo.local` in **Safari**, tap „Zertifikat laden“ and allow the download.
+2. *Einstellungen → Allgemein → VPN und Geräteverwaltung*: tap „Lumo (lumo.local)“ and install it.
+3. *Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen* (at the very bottom):
+   switch on „Lumo (lumo.local)“. Without this step the iPhone rejects the connection; the entry
+   only appears after step 2.
+4. Open `https://lumo.local` in Safari (type the `https://`), then *Teilen → Zum Home-Bildschirm*.
+5. Open Lumo **from the home screen** and log in. iOS does not allow notifications in a Safari tab.
+6. In Lumo: *Einstellungen → Benachrichtigungen → Auf diesem Gerät einschalten*, then **Test**.
+
+**Android, Windows, Mac:** open `http://lumo.local` and follow the steps on the page, then switch
+the notifications on in Lumo as in step 6.
+
+Details, other names and alternatives such as Tailscale: [deploy/README.md](deploy/README.md#https).
+
 ## Updating
 
 *Einstellungen → Entwickler → Update* shows new releases with their release notes; „Jetzt

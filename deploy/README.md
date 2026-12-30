@@ -114,7 +114,8 @@ bash /opt/lumo/deploy/install.sh --https lumo.home  # another name (needs a DNS 
 This installs nginx in front of Lumo with a certificate from an own CA. The CA is made on the
 server and limited to its names and its current IP address, so its key is of no use for other
 websites. **Every device has to trust it once:** open `http://<hostname>.local` on the device, the
-page explains the steps for iPhone, Android, Windows and Mac. Compare the fingerprint with the
+page explains the steps for iPhone, Android, Windows and Mac (iPhone in detail:
+[README](https://github.com/StefanRiese/lumo#notifications-on-the-phone)). Compare the fingerprint with the
 output of `install.sh` if in doubt.
 
 - Port 8080 stays open without encryption (Home Assistant, old bookmarks). Leave „Nur über HTTPS“
