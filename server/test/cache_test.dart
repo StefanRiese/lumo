@@ -57,6 +57,24 @@ void main() {
     expect(loads, 1);
   });
 
+  test('a load started before clear() or remove() is not stored', () async {
+    for (final reset in [() => cache.clear(), () => cache.remove('k')]) {
+      final gate = Completer<void>();
+      final old = cache.get('k', ttl, () async {
+        await gate.future;
+        return 'old account';
+      });
+      await Future<void>.delayed(Duration.zero);
+      reset();
+      final fresh = cache.get('k', ttl, () async => 'new account');
+      gate.complete();
+      expect((await fresh).value, 'new account', reason: 'own load');
+      await old;
+      expect(cache.peek<String>('k'), 'new account');
+      reset();
+    }
+  });
+
   test('serves stale data when the portal is unavailable', () async {
     await cache.get('k', ttl, () async => 'old');
     now = now.add(const Duration(hours: 1));

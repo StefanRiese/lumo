@@ -879,6 +879,9 @@ class AppServer implements ServerControl {
         p.username != n.username ||
         p.password != n.password;
     await account.sync.stop();
+    // Before the cache is cleared, and without a pause up to the new service:
+    // requests in between would store data of the old account again.
+    if (newService) await account.service.dispose();
     if (!_sameLogin(p, n)) {
       // Another person: nothing of the old account may show up.
       account.cache.clear();
@@ -902,10 +905,7 @@ class AppServer implements ServerControl {
     if (_untisChanged(previous.untis, next.untis)) {
       SyncService.clearLoginPause(state, SyncTask.untis);
     }
-    if (newService) {
-      await account.service.dispose();
-      account.service = _newService(next);
-    }
+    if (newService) account.service = _newService(next);
     account.config = next;
     _accountStore.save([for (final a in _accounts.values) a.config]);
     _wire(account);

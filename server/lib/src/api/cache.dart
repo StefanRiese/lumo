@@ -173,13 +173,19 @@ class ResponseCache {
 
   /// Removes all entries.
   void clear() {
-    for (final key in _entries.keys.toList()) {
+    for (final key in {..._entries.keys, ..._pending.keys}) {
       remove(key);
     }
   }
 
-  /// Removes one entry (e.g. after data was changed).
+  /// Removes one entry (e.g. after data was changed). A load that is still
+  /// running is not stored: its data may be from before the change.
   void remove(String key) {
+    _pending.remove(key);
+    _evict(key);
+  }
+
+  void _evict(String key) {
     _entries.remove(key);
     _failed.remove(key);
     _store?.delete(key);
@@ -209,7 +215,7 @@ class ResponseCache {
     _entries[key] = entry;
     if (!keepFailure) _failed.remove(key);
     while (_entries.length > maxEntries) {
-      remove(_entries.keys.first);
+      _evict(_entries.keys.first);
     }
     _persist(key, entry);
     _updates.add(CacheUpdate(key, entry.fetchedAt));
@@ -246,19 +252,22 @@ class ResponseCache {
   Future<_Entry> _load<T>(String key, Future<T> Function() load) {
     final running = _pending[key];
     if (running != null) return running;
-    final attempt = Future(() async {
+    late final Future<_Entry> attempt;
+    // False once the entry was removed while loading (see [remove]).
+    bool wanted() => identical(_pending[key], attempt);
+    attempt = Future(() async {
       try {
         final entry = _Entry(await load(), _now());
-        _set(key, entry);
+        if (wanted()) _set(key, entry);
         return entry;
       } catch (_) {
-        _failed[key] = _now();
+        if (wanted()) _failed[key] = _now();
         rethrow;
       }
     });
     _pending[key] = attempt;
     attempt.whenComplete(() {
-      if (identical(_pending[key], attempt)) _pending.remove(key);
+      if (wanted()) _pending.remove(key);
     }).ignore();
     return attempt;
   }
