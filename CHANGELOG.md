@@ -28,6 +28,7 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 - Settings: an invalid value on another tab blocked saving without a message.
 - Updates: if an installation fails or the new version does not start, the previous version is
   restored.
+- Windows: „Neu starten“ could end with Lumo not running.
 
 ### Security
 - A stored WebUntis or Caseda password is only used for the address and user it was saved for.

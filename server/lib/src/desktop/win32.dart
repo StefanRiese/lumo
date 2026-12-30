@@ -341,6 +341,11 @@ final OpenMutex = _kernel32
       Pointer Function(int, int, Pointer<Utf16>)
     >('OpenMutexW');
 
+final CloseHandle = _kernel32
+    .lookupFunction<Int32 Function(Pointer), int Function(Pointer)>(
+      'CloseHandle',
+    );
+
 /// Resolves all functions above (used by `server check` in CI).
 List<Object> resolveAll() => [
   RegisterClassEx,
@@ -370,6 +375,7 @@ List<Object> resolveAll() => [
   GetModuleHandle,
   CreateMutex,
   OpenMutex,
+  CloseHandle,
 ];
 
 // --- helpers ---------------------------------------------------------------
@@ -406,6 +412,11 @@ bool openInNotepad(String path) =>
 /// so an existing mutex is detected with OpenMutex.)
 bool acquireSingleInstanceMutex(String name) => using((arena) {
   final n = name.toNativeUtf16(allocator: arena);
-  if (OpenMutex(SYNCHRONIZE, 0, n) != nullptr) return false;
+  final existing = OpenMutex(SYNCHRONIZE, 0, n);
+  if (existing != nullptr) {
+    // An open handle would keep the mutex alive after the other process ended.
+    CloseHandle(existing);
+    return false;
+  }
   return CreateMutex(nullptr, 0, n) != nullptr;
 });
