@@ -13,6 +13,7 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
   missing or show the data of the other group.
 - The class filter treats „5eG“ and „05eG“ as the same class.
 - „heute“ and „morgen“ in notifications were wrong on the days the clock changes.
+- WebUntis, Caseda and the school list: a connection that stopped halfway blocked the background sync.
 
 ## [0.32.0] – 2026-12-30
 

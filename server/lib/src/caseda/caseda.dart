@@ -285,6 +285,9 @@ class CasedaClient {
   final Uri baseUrl;
   final String username;
   final String password;
+
+  /// Limit for a whole request, including the body.
+  final Duration timeout;
   final HttpClient _http = HttpClient()
     ..userAgent = 'Lumo'
     ..connectionTimeout = const Duration(seconds: 15);
@@ -294,9 +297,19 @@ class CasedaClient {
     required this.baseUrl,
     required this.username,
     required this.password,
+    this.timeout = const Duration(seconds: 30),
   });
 
   Future<(int, String, String?)> _request(
+    String method,
+    String path, {
+    Map<String, String>? form,
+    Duration? timeout,
+  }) => _exchange(method, path, form: form).timeout(
+    timeout ?? this.timeout,
+  ); // the whole exchange, also a body that never ends
+
+  Future<(int, String, String?)> _exchange(
     String method,
     String path, {
     Map<String, String>? form,
@@ -319,7 +332,7 @@ class CasedaClient {
       );
       req.write(Uri(queryParameters: form).query);
     }
-    final res = await req.close().timeout(const Duration(seconds: 30));
+    final res = await req.close();
     for (final c in res.cookies) {
       _cookies[c.name] = c.value;
     }
@@ -364,13 +377,13 @@ class CasedaClient {
 
   Future<void> logout() async {
     try {
-      await _request('GET', '/logout/');
+      await _request('GET', '/logout/', timeout: const Duration(seconds: 10));
     } on Object {
       // best effort
     }
   }
 
-  void close() => _http.close();
+  void close() => _http.close(force: true);
 }
 
 /// ISO 8601 week of [date]: (week-based year, week number).

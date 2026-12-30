@@ -152,15 +152,19 @@ class SchoolDirectory {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 10)
       ..userAgent = 'lumo';
-    try {
+    Future<String> load() async {
       final req = await client.getUrl(listUrl);
-      final res = await req.close().timeout(const Duration(seconds: 20));
+      final res = await req.close();
       if (res.statusCode != 200) {
         throw HttpException('HTTP ${res.statusCode}', uri: listUrl);
       }
-      return await res.transform(utf8.decoder).join();
+      return res.transform(utf8.decoder).join();
+    }
+
+    try {
+      return await load().timeout(const Duration(seconds: 30));
     } finally {
-      client.close();
+      client.close(force: true);
     }
   }
 

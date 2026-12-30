@@ -330,6 +330,9 @@ class UntisClient {
   final String school;
   final String username;
   final String password;
+
+  /// Limit for a whole request, including the body.
+  final Duration timeout;
   final HttpClient _http = HttpClient()
     ..userAgent = 'Lumo'
     ..connectionTimeout = const Duration(seconds: 15);
@@ -344,9 +347,30 @@ class UntisClient {
     required this.school,
     required this.username,
     required this.password,
+    this.timeout = const Duration(seconds: 30),
   });
 
   Future<(int, String)> _request(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Map<String, String>? form,
+    Object? json,
+    bool bearer = false,
+    Duration? timeout,
+  }) =>
+      _exchange(
+        method,
+        path,
+        query: query,
+        form: form,
+        json: json,
+        bearer: bearer,
+      ).timeout(
+        timeout ?? this.timeout,
+      ); // the whole exchange, also a body that never ends
+
+  Future<(int, String)> _exchange(
     String method,
     String path, {
     Map<String, String>? query,
@@ -377,7 +401,7 @@ class UntisClient {
       req.headers.contentType = ContentType.json;
       req.write(jsonEncode(json));
     }
-    final res = await req.close().timeout(const Duration(seconds: 30));
+    final res = await req.close();
     for (final c in res.cookies) {
       _cookies[c.name] = c.value;
     }
@@ -513,7 +537,11 @@ class UntisClient {
   Future<void> logout() async {
     if (_token == null) return;
     try {
-      await _request('POST', '/WebUntis/j_spring_security_logout');
+      await _request(
+        'POST',
+        '/WebUntis/j_spring_security_logout',
+        timeout: const Duration(seconds: 10),
+      );
     } catch (_) {
       // Best effort.
     }

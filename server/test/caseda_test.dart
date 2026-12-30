@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:lumo_server/lumo_server.dart';
 import 'package:test/test.dart';
 
@@ -53,6 +56,25 @@ const _page = '''
 ''';
 
 void main() {
+  test('a response that never ends is given up', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((r) {
+      r.response
+        ..bufferOutput = false
+        ..write('<html>');
+      r.response.flush().ignore(); // headers and a start, then nothing
+    });
+    final client = CasedaClient(
+      baseUrl: Uri.parse('http://127.0.0.1:${server.port}'),
+      username: 'a',
+      password: 'b',
+      timeout: const Duration(milliseconds: 200),
+    );
+    addTearDown(client.close);
+    await expectLater(client.login(), throwsA(isA<TimeoutException>()));
+  });
+
   test('parses dishes, orders, prices, allergens and balance', () {
     final w = parseMealWeek(_page);
     expect(w.balanceCents, 1230);
