@@ -86,6 +86,22 @@ systemd() {
   systemctl "$@"
 }
 
+# STATE_DIR belongs to the unprivileged service user, who could put links to
+# other files there: root reads and writes files in it only as that user.
+as_service() {
+  if [[ $SKIP_USER == 1 || $EUID -ne 0 ]]; then "$@"; else runuser -u "$SERVICE_USER" -- "$@"; fi
+}
+
+state_read() { # name → at most 200 characters, empty if missing
+  as_service head -c 200 "$STATE_DIR/$1" 2>/dev/null | tr -d '\0' || true
+}
+
+state_write() { # name, content from stdin
+  rm -f "$STATE_DIR/$1" # may still belong to root (older versions)
+  # shellcheck disable=SC2016 # expanded by the inner shell
+  as_service sh -c 'umask 022; cat > "$1"' sh "$STATE_DIR/$1"
+}
+
 fetch() { # url dest
   if command -v curl >/dev/null; then
     curl -fsSL --retry 3 -o "$2" "$1"
@@ -516,7 +532,7 @@ summary() {
   fi
   if https_enabled; then https_summary; fi
   local token
-  token=$(cat "$STATE_DIR/setup-token" 2>/dev/null || true)
+  token=$(state_read setup-token)
   if [[ -n $token ]]; then
     local base="http://${ip:-<container-ip>}:${port:-8080}"
     [[ $host == 127.0.0.1 || $host == localhost ]] && base="http://127.0.0.1:${port:-8080}"
@@ -647,17 +663,16 @@ do_https_off() {
 # (file $STATE_DIR/update-request with the version, written by the server).
 do_auto_update() {
   need_root
-  local request="$STATE_DIR/update-request" result="$STATE_DIR/update-result"
+  local request="$STATE_DIR/update-request"
   local requested installed newest
-  [[ -f $request ]] || exit 0
-  requested=$(head -c 64 "$request" | tr -d '[:space:]')
+  [[ -e $request || -L $request ]] || exit 0
+  requested=$(state_read update-request | tr -d '[:space:]')
   rm -f "$request" # first: a failing run must not trigger again
   fail() {
-    printf 'failed: %s\n' "$1" > "$result"
-    chmod 644 "$result"
+    printf 'failed: %s\n' "$1" | state_write update-result
     die "$1"
   }
-  [[ $requested =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Ungültige Version: $requested"
+  [[ $requested =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Ungültige Version angefordert"
   installed=$(cat "$PREFIX/VERSION" 2>/dev/null || echo v0.0.0)
   installed=${installed%%-*}
   newest=$(printf '%s\n%s\n' "${installed#v}" "${requested#v}" | sort -V | tail -1)
@@ -666,7 +681,7 @@ do_auto_update() {
   fi
   say "Update von $installed auf $requested (angefordert in der Web-Oberfläche)"
   version=$requested
-  rm -f "$result"
+  rm -f "$STATE_DIR/update-result"
   # Subshell: die() inside the installation ends only it, so the failure is
   # reported to the web UI.
   if ! (do_install); then
@@ -683,9 +698,7 @@ do_configure() {
   # Settings made in the web UI take precedence over config.env: let the
   # server forget them for the keys just entered (applied on its next start).
   if [[ -d $STATE_DIR ]]; then
-    printf '%s\n' APP_PASSWORD_HASH \
-      > "$STATE_DIR/reset-web-settings"
-    chmod 644 "$STATE_DIR/reset-web-settings"
+    printf '%s\n' APP_PASSWORD_HASH | state_write reset-web-settings
   fi
   if [[ $SKIP_SYSTEMD != 1 ]] && systemctl is-enabled --quiet "$APP" 2>/dev/null; then
     start_service

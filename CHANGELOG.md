@@ -27,6 +27,7 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 - Login limit: attempts sent at the same time are all counted.
 - „Hinter einem Reverse-Proxy“: the login limit uses the address added by the proxy; before, clients
   could make one up.
+- `install.sh` (root) no longer follows links in the data folder of the service.
 
 ## [0.32.0] – 2026-12-30
 
