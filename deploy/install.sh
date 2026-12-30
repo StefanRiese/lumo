@@ -734,7 +734,13 @@ do_configure() {
   # Settings made in the web UI take precedence over config.env: let the
   # server forget them for the keys just entered (applied on its next start).
   if [[ -d $STATE_DIR ]]; then
-    printf '%s\n' APP_PASSWORD_HASH | state_write reset-web-settings
+    local keys=(APP_PASSWORD_HASH) default=n
+    if [[ $SKIP_SYSTEMD != 1 ]] && ! systemctl is-active --quiet "$APP"; then default=j; fi
+    echo "Adresse und Port laut $CONFIG_FILE: $(config_get HOST):$(config_get PORT)"
+    if [[ $(ask "In der Web-Oberfläche geänderte Adresse und Port darauf zurücksetzen? (j/n)" "$default") == [jJyY]* ]]; then
+      keys+=(HOST PORT)
+    fi
+    printf '%s\n' "${keys[@]}" | state_write reset-web-settings
   fi
   if [[ $SKIP_SYSTEMD != 1 ]] && systemctl is-enabled --quiet "$APP" 2>/dev/null; then
     start_service

@@ -408,6 +408,26 @@ void main() {
       expect(unknown.status, 400);
     });
 
+    test('a port in use is refused, the own one is not', () async {
+      final own = server!.port;
+      final other = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
+      Future<({int status, Map<String, dynamic> body, HttpHeaders headers})>
+      setPort(int port) => call(
+        'PUT',
+        '/api/server-settings',
+        cookie: cookie,
+        json: {
+          'settings': {'PORT': '$port'},
+        },
+      );
+      expect((await setPort(other.port)).status, 400);
+      await other.close();
+      expect((await setPort(other.port)).status, 200);
+      final back = await setPort(own); // in use – by this server
+      expect(back.status, 200);
+      expect(back.body['restartRequired'], isEmpty);
+    });
+
     test('network settings need a restart', () async {
       final r = await call(
         'PUT',

@@ -659,8 +659,9 @@ class AppServer implements ServerControl {
     final wasSetup = _needsSetup;
     final web = {..._web.load(), ...changes};
     final next = AppConfig.fromEnv(_merge(_base, web));
-    if (next.port != previous.port) {
-      final problem = await portProblem(next.port);
+    // The port in use now is fine: this server has it.
+    if (next.port != previous.port && next.port != _http.port) {
+      final problem = await portProblem(next.port, host: next.host);
       if (problem != null) throw ConfigException([problem]);
     }
 

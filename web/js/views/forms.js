@@ -72,6 +72,8 @@ const PROBLEMS = [
   [/TIMETABLE_INTERVAL_MINUTES/, 'Stundenplan und Konto: höchstens alle 60 Minuten.'],
   [/MEALS_INTERVAL_MINUTES/, 'Schulessen: höchstens alle 30 Minuten.'],
   [/ACTIVE_HOURS/, 'Uhrzeiten bitte als Stunden von 0 bis 24 angeben (z. B. 6 bis 22).'],
+  [/PORT \d+ cannot be used: ports below 1024/, 'Diesen Port darf der Server nicht öffnen. Bitte einen Port ab 1024 wählen.'],
+  [/PORT \d+ cannot be used/, 'Dieser Port ist auf dem Server schon belegt. Bitte einen anderen wählen.'],
   [/PORT/, 'Der Port muss zwischen 1 und 65535 liegen.'],
   [/SESSION_TTL_DAYS/, 'Die Anmeldedauer muss mindestens 1 Tag sein.'],
   [/NOTIFY: unknown/, 'Unbekannte Art von Benachrichtigung.'],

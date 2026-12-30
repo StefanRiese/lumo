@@ -10,6 +10,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 - WebUntis and Caseda: after a rejected login the server tries again only once a day (or when you
   refresh or change the login), so the account does not get locked. The notification about it
   comes at once.
+- A new port is tried before it is saved; one that is in use is refused. `install.sh --configure`
+  offers to reset the address and port changed in the web UI.
 
 ### Fixed
 - Notifications: a substitution was not reported if the plan already had the same line for

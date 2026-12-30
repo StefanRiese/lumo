@@ -664,6 +664,7 @@ Behaviour:
 
 - All values are validated together; on errors nothing is stored:
   `400 invalid_settings` with `problems` (list of messages).
+- A `PORT` the server cannot open (in use, or not allowed) → `400 invalid_settings`.
 - Changes apply right away, except `HOST`, `PORT`, `SESSION_TTL_DAYS`, `COOKIE_SECURE` and
   `TRUST_PROXY` (listed in `restartRequired`).
 - A new web UI password logs out all other sessions and removes their devices from the
