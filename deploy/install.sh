@@ -234,6 +234,7 @@ install_files() { # archive workdir
   chmod -R go-w "$PREFIX.new"
   if [[ -d $PREFIX ]]; then
     rm -rf "$PREFIX.old"
+    replaced=1 # from here on a failure brings the old version back
     mv "$PREFIX" "$PREFIX.old"
   fi
   mv "$PREFIX.new" "$PREFIX"
@@ -248,6 +249,16 @@ install_units() {
   for unit in "${UPDATE_UNITS[@]}"; do
     if [[ -f $PREFIX/deploy/$unit ]]; then install -m 644 "$PREFIX/deploy/$unit" "$UNIT_DIR/$unit"; fi
   done
+}
+
+# The new version could not be installed or does not start: back to the one before.
+restore_previous() {
+  [[ -d $PREFIX.old ]] || return 0
+  warn "Die neue Version läuft nicht – die vorherige wird wiederhergestellt."
+  rm -rf "$PREFIX"
+  mv "$PREFIX.old" "$PREFIX"
+  install_units
+  (start_service) || warn "Auch die vorherige Version startet nicht."
 }
 
 ensure_config() {
@@ -569,7 +580,17 @@ summary() {
 # actions
 
 WORK_DIR=""
-cleanup() { [[ -z $WORK_DIR ]] || rm -rf "$WORK_DIR"; }
+replaced=0
+cleanup() {
+  local status=$?
+  [[ -z $WORK_DIR ]] || rm -rf "$WORK_DIR"
+  if [[ $status -ne 0 && $replaced == 1 ]]; then
+    replaced=0
+    set +e
+    restore_previous
+  fi
+  exit "$status"
+}
 trap cleanup EXIT
 
 do_install() {
@@ -589,6 +610,7 @@ do_install() {
   configure 0
   ensure_avahi
   start_service
+  replaced=0
   announce_service # after the start: the server tells its port
   refresh_https
   summary
@@ -716,11 +738,10 @@ do_auto_update() {
     fail "$requested ist nicht neuer als die installierte Version $installed"
   fi
   say "Update von $installed auf $requested (angefordert in der Web-Oberfläche)"
-  version=$requested
   rm -f "$STATE_DIR/update-result"
-  # Subshell: die() inside the installation ends only it, so the failure is
-  # reported to the web UI.
-  if ! (do_install); then
+  # An own process: in a subshell inside `if`, bash would ignore errors
+  # (set -e) and continue with a half-installed version.
+  if ! bash "${BASH_SOURCE[0]}" --version "$requested" --non-interactive; then
     fail "Installation von $requested fehlgeschlagen – Details: journalctl -u $APP-update"
   fi
 }

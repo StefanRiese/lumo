@@ -26,6 +26,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 - `install.sh`, HTTPS and the announcement in the network use the port set in the web UI and follow
   a change of it.
 - Settings: an invalid value on another tab blocked saving without a message.
+- Updates: if an installation fails or the new version does not start, the previous version is
+  restored.
 
 ### Security
 - A stored WebUntis or Caseda password is only used for the address and user it was saved for.

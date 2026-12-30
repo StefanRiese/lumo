@@ -172,7 +172,8 @@ lets the (unprivileged) service write the wanted version to
 `/var/lib/lumo/update-request`; the root units `lumo-update.path`
 / `.service` (installed and enabled by `install.sh`) then run `install.sh --auto-update`. It
 only installs releases newer than the installed one, verifies the checksum, keeps the previous
-version for `--rollback` and restarts the service. Log: `journalctl -u lumo-update`.
+version for `--rollback` and restarts the service. If the installation fails or the new version does
+not start, the previous one is restored. Log: `journalctl -u lumo-update`.
 
 ## Files
 
