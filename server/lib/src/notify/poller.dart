@@ -333,19 +333,26 @@ class Poller {
 
   /// Sends one notification when [task] has failed [failureAlertAfter] times
   /// in a row (not again for every further retry). A failed delivery is tried
-  /// again at the next failure.
+  /// again at the next failure. A rejected login is reported at once: it is
+  /// not tried again soon.
   Future<void> _alertFailure(SyncTask task, Object error) async {
     final failures = sync.status(task).failures;
-    if (failures < failureAlertAfter || !_alerted.add(task)) return;
+    final rejected = sync.loginPaused(task);
+    if (failures < failureAlertAfter && !rejected) return;
+    if (!_alerted.add(task)) return;
     try {
       await notifier.send(
         AppNotification(
           title: 'Abgleich fehlgeschlagen: ${_taskLabels[task] ?? task.name}',
-          message:
-              '${SyncService.describeError(error)} ($failures Versuche in '
-              'Folge). Details: Einstellungen → Entwickler.',
+          message: rejected
+              ? '${SyncService.describeError(error)}. Bitte die Zugangsdaten in '
+                    'den Einstellungen prüfen.'
+              : '${SyncService.describeError(error)} ($failures Versuche in '
+                    'Folge). Details: Einstellungen → Entwickler.',
           priority: 4,
-          clickPath: '/einstellungen?tab=entwickler',
+          clickPath: rejected
+              ? '/einstellungen?tab=konto'
+              : '/einstellungen?tab=entwickler',
         ),
       );
       log('notify errors: ${task.name} failed $failures times in a row');

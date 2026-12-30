@@ -743,6 +743,12 @@ class Api {
     if (m == null) {
       return _error(404, 'meals_disabled', 'School meals are not set up');
     }
+    // Rejected login: no further attempts by just opening the page.
+    if ((sync?.loginPaused(SyncTask.meals) ?? false) &&
+        cache.fetchedAt(CacheKeys.meals) == null &&
+        !const {'1', 'true'}.contains(request.url.queryParameters['refresh'])) {
+      return _casedaError(const CasedaException('Login failed', isAuth: true));
+    }
     return _data(
       CacheKeys.meals,
       CacheTtl.meals,

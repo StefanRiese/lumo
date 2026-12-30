@@ -973,6 +973,37 @@ void main() {
       },
     );
 
+    test('a rejected login is not tried again before the next day', () async {
+      final fake = _Untis()..error = const UntisException('x', isAuth: true);
+      SyncService create() => SyncService(
+        service: service,
+        cache: cache,
+        db: db,
+        untis: fake,
+        config: const SyncConfig(pause: Duration.zero),
+        now: () => clock,
+      );
+      final s = create();
+      await s.refreshNow([SyncTask.untis]);
+      expect(s.loginPaused(SyncTask.untis), isTrue);
+      expect(
+        s.nextRun(SyncTask.untis),
+        clock.add(const Duration(days: 1)),
+        reason: 'also after a restart: ${create().nextRun(SyncTask.untis)}',
+      );
+      expect(s.freshFor(CacheKeys.untis)!.inDays, greaterThan(300));
+
+      // Changed login data: due at once.
+      SyncService.clearLoginPause(db, SyncTask.untis);
+      expect(create().dueTasks(clock), contains(SyncTask.untis));
+
+      // Other errors are retried after five minutes as before.
+      fake.error = const UntisException('offline');
+      await s.refreshNow([SyncTask.untis]);
+      expect(s.loginPaused(SyncTask.untis), isFalse);
+      expect(s.nextRun(SyncTask.untis), clock.add(const Duration(minutes: 5)));
+    });
+
     test('meals task only with Caseda; fills the meals entry', () async {
       final withMeals = SyncService(
         service: service,

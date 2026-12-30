@@ -90,11 +90,15 @@ class SyncStatus {
   /// Failed runs in a row (for the retry backoff).
   final int failures;
 
+  /// The last run failed because the login was rejected (Caseda, WebUntis).
+  final bool loginRejected;
+
   const SyncStatus({
     this.lastRun,
     this.lastSuccess,
     this.lastError,
     this.failures = 0,
+    this.loginRejected = false,
   });
 
   factory SyncStatus.fromJson(Map<String, Object?>? j) {
@@ -106,6 +110,7 @@ class SyncStatus {
       lastSuccess: d(j['lastSuccess']),
       lastError: j['lastError'] as String?,
       failures: (j['failures'] as num?)?.toInt() ?? 0,
+      loginRejected: j['loginRejected'] == true,
     );
   }
 
@@ -114,6 +119,7 @@ class SyncStatus {
     'lastSuccess': lastSuccess?.toUtc().toIso8601String(),
     'lastError': lastError,
     'failures': failures,
+    if (loginRejected) 'loginRejected': true,
   };
 }
 
@@ -129,6 +135,8 @@ typedef SyncFailureListener = void Function(SyncTask task, Object error);
 /// - every task runs at its own interval during active hours, one at a time
 ///   with a short pause in between
 /// - failures are retried sooner (5, 10, 20 … min, at most the interval)
+/// - a rejected login (Caseda, WebUntis) is tried again only once a day, so the
+///   account does not get locked; changed login data ends the pause
 /// - [refreshNow] runs tasks immediately (manual refresh, notification check)
 /// - listeners get the fresh data after each successful task
 class SyncService {
@@ -149,6 +157,7 @@ class SyncService {
   bool _stopped = false;
 
   static const _firstRetry = Duration(minutes: 5);
+  static const _loginRetry = Duration(days: 1);
 
   /// Extra time an entry counts as fresh beyond its sync interval, so web UI
   /// requests do not trigger loads shortly before the sync would.
@@ -205,9 +214,17 @@ class SyncService {
     if (last == null) return DateTime.fromMillisecondsSinceEpoch(0);
     final interval = config.intervalFor(task);
     if (s.failures == 0) return last.add(interval);
+    if (s.loginRejected) return last.add(_loginRetry);
     final retry = _firstRetry * pow(2, min(s.failures - 1, 6)).toInt();
     return last.add(retry < interval ? retry : interval);
   }
+
+  /// Whether [task] waits because its login was rejected.
+  bool loginPaused(SyncTask task) => status(task).loginRejected;
+
+  /// Forgets a rejected login (the login data was changed).
+  static void clearLoginPause(PortalState db, SyncTask task) =>
+      db.setJson('sync:${task.name}', const SyncStatus().toJson());
 
   /// Tasks due at [now] (respecting active hours), in priority order.
   List<SyncTask> dueTasks(DateTime now) => !config.isActive(now)
@@ -229,8 +246,10 @@ class SyncService {
   /// background sync keeps it up to date; null if the sync does not cover
   /// [key] right now (disabled, outside active hours).
   Duration? freshFor(String key) {
-    if (!config.enabled || !config.isActive(_now())) return null;
     final task = taskFor(key);
+    // Opening a page must not try a rejected login again.
+    if (task != null && loginPaused(task)) return const Duration(days: 3650);
+    if (!config.enabled || !config.isActive(_now())) return null;
     return task == null ? null : config.intervalFor(task) + _grace;
   }
 
@@ -312,6 +331,11 @@ class SyncService {
           lastSuccess: previous.lastSuccess,
           lastError: describeError(e),
           failures: previous.failures + 1,
+          loginRejected: switch (e) {
+            CasedaException(:final isAuth) => isAuth,
+            UntisException(:final isAuth) => isAuth,
+            _ => false,
+          },
         ),
       );
       for (final l in _failureListeners) {

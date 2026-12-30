@@ -790,21 +790,25 @@ class AppServer implements ServerControl {
       await _testLogin(n);
     }
     final pc = previous?.caseda, nc = next.caseda;
-    if (nc != null &&
-        (pc?.url != nc.url ||
-            pc?.username != nc.username ||
-            pc?.password != nc.password)) {
+    if (nc != null && _casedaChanged(pc, nc)) {
       await _mealsGateway(nc).load(DateTime.now());
     }
     final pu = previous?.untis, nu = next.untis;
-    if (nu != null &&
-        (pu?.server != nu.server ||
-            pu?.school != nu.school ||
-            pu?.username != nu.username ||
-            pu?.password != nu.password)) {
+    if (nu != null && _untisChanged(pu, nu)) {
       await _untisGateway(nu).load(DateTime.now());
     }
   }
+
+  static bool _casedaChanged(CasedaConfig? a, CasedaConfig? b) =>
+      a?.url != b?.url ||
+      a?.username != b?.username ||
+      a?.password != b?.password;
+
+  static bool _untisChanged(UntisConfig? a, UntisConfig? b) =>
+      a?.server != b?.server ||
+      a?.school != b?.school ||
+      a?.username != b?.username ||
+      a?.password != b?.password;
 
   void _checkNotDuplicate(AccountConfig next) {
     for (final a in _accounts.values) {
@@ -890,6 +894,13 @@ class AppServer implements ServerControl {
         previous.untis?.username.toLowerCase() !=
             next.untis?.username.toLowerCase()) {
       account.cache.remove(CacheKeys.untis);
+    }
+    final state = ScopedState(_db, account.prefix);
+    if (_casedaChanged(previous.caseda, next.caseda)) {
+      SyncService.clearLoginPause(state, SyncTask.meals);
+    }
+    if (_untisChanged(previous.untis, next.untis)) {
+      SyncService.clearLoginPause(state, SyncTask.untis);
     }
     if (newService) {
       await account.service.dispose();
