@@ -6,6 +6,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+## [0.31.0] – 2026-12-30
+
 ### Added
 - **Push notifications directly on the phone or computer (Web Push)**, without an extra app:
   *Einstellungen → Benachrichtigungen → Auf diesem Gerät einschalten*. Each device chooses the
