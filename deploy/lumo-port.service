@@ -1,0 +1,7 @@
+[Unit]
+Description=Lumo: point nginx and mDNS to the port of the server
+Documentation=https://github.com/StefanRiese/lumo
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/lumo/deploy/install.sh --sync-port

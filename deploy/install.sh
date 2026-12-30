@@ -11,6 +11,8 @@
 #   install.sh --https-off           remove HTTPS again
 #   install.sh --rollback            switch back to the previously installed version
 #   install.sh --uninstall [--purge] remove the program (--purge: also config + data)
+#   install.sh --sync-port           point nginx and the announcement (mDNS) to the port the
+#                                    server uses (run by lumo-port.service)
 #   install.sh --auto-update         install the version requested in the web UI
 #                                    (run by lumo-update.service)
 #
@@ -27,7 +29,7 @@ CONFIG_FILE="$CONFIG_DIR/config.env"
 UNIT_DIR=${UNIT_DIR:-/etc/systemd/system}
 UNIT_FILE="$UNIT_DIR/$APP.service"
 AVAHI_SERVICE_FILE=${AVAHI_SERVICE_FILE:-/etc/avahi/services/$APP.service}
-UPDATE_UNITS=("$APP-update.path" "$APP-update.service")
+UPDATE_UNITS=("$APP-update.path" "$APP-update.service" "$APP-port.path" "$APP-port.service")
 DROPIN_DIR="$UNIT_DIR/$APP.service.d"
 STATE_DIR=${STATE_DIR:-/var/lib/$APP}
 TLS_DIR=${TLS_DIR:-/etc/ssl/$APP}
@@ -51,7 +53,7 @@ say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33mWarnung:\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[31mFehler:\033[0m %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -67,6 +69,7 @@ while [[ $# -gt 0 ]]; do
     --rollback) action=rollback; shift ;;
     --uninstall) action=uninstall; shift ;;
     --auto-update) action=auto-update; interactive=0; shift ;;
+    --sync-port) action=sync-port; interactive=0; shift ;;
     --purge) purge=1; shift ;;
     --non-interactive) interactive=0; shift ;;
     -h | --help) usage; exit 0 ;;
@@ -155,6 +158,18 @@ config_set() { # key value
   mv "$tmp" "$CONFIG_FILE"
 }
 
+# HOST or PORT the server uses: it writes them to STATE_DIR when it starts,
+# because settings of the web UI are only in its database. Before the first
+# start (or with an older version): config.env.
+listen_get() { # HOST|PORT
+  local value pattern='^[0-9]{1,5}$'
+  [[ $1 == PORT ]] || pattern='^[0-9A-Za-z.:-]{1,100}$'
+  value=$(state_read listen-address | sed -n "s/^$1=//p" | head -n1)
+  [[ $value =~ $pattern ]] || value=$(config_get "$1")
+  if [[ $1 == PORT && ! $value =~ $pattern ]]; then value=8080; fi
+  printf '%s' "$value"
+}
+
 ask() { # prompt default → answer
   local answer
   read -r -p "$1${2:+ [$2]}: " answer
@@ -223,11 +238,15 @@ install_files() { # archive workdir
   fi
   mv "$PREFIX.new" "$PREFIX"
 
+  install_units
+}
+
+install_units() {
+  local unit
   mkdir -p "$UNIT_DIR"
   install -m 644 "$PREFIX/deploy/$APP.service" "$UNIT_FILE"
-  local unit
   for unit in "${UPDATE_UNITS[@]}"; do
-    [[ -f $PREFIX/deploy/$unit ]] && install -m 644 "$PREFIX/deploy/$unit" "$UNIT_DIR/$unit"
+    if [[ -f $PREFIX/deploy/$unit ]]; then install -m 644 "$PREFIX/deploy/$unit" "$UNIT_DIR/$unit"; fi
   done
 }
 
@@ -342,14 +361,12 @@ ensure_server_id() {
 }
 
 # Announces the server as a service (_lumo._tcp, mDNS) so clients such as the Home Assistant
-# integration find it without typing an address. The port is the one in config.env at the
-# time of install/update: run `install.sh` again after changing PORT.
+# integration find it without typing an address.
 announce_service() {
   [[ $SKIP_SYSTEMD == 1 || ${SKIP_AVAHI:-0} == 1 ]] && return 0
   [[ -d $(dirname "$AVAHI_SERVICE_FILE") ]] || return 0
   local port
-  port=$(config_get PORT)
-  [[ $port =~ ^[0-9]{1,5}$ ]] || port=8080
+  port=$(listen_get PORT)
   local id id_record=''
   id=$(ensure_server_id)
   [[ -z $id ]] || id_record="
@@ -383,8 +400,7 @@ ca_fingerprint() { openssl x509 -in "$TLS_DIR/ca.crt" -noout -fingerprint -sha25
 # Certificate, page and nginx site from the installed version (also after an update).
 write_https() {
   local port name names fingerprint
-  port=$(config_get PORT)
-  [[ $port =~ ^[0-9]{1,5}$ ]] || port=8080
+  port=$(listen_get PORT)
   install -m 755 "$PREFIX/deploy/$APP-cert" "$CERT_TOOL"
   install -m 644 "$PREFIX/deploy/$APP-cert.service" "$PREFIX/deploy/$APP-cert.timer" "$UNIT_DIR/"
   TLS_DIR=$TLS_DIR SKIP_SYSTEMD=$SKIP_SYSTEMD "$CERT_TOOL" || return 1
@@ -470,6 +486,9 @@ start_service() {
   [[ $SKIP_SYSTEMD == 1 ]] && { say "(SKIP_SYSTEMD) Dienst nicht gestartet"; return 0; }
   systemctl daemon-reload
   systemctl enable "$APP" >/dev/null 2>&1
+  if [[ -f $UNIT_DIR/$APP-port.path ]]; then
+    systemctl enable --now "$APP-port.path" >/dev/null 2>&1 || warn "$APP-port.path läuft nicht: nach einer Änderung des Ports install.sh --sync-port ausführen"
+  fi
   # Updates from the web UI (Einstellungen → Update).
   if [[ -f $UNIT_DIR/$APP-update.path ]]; then
     systemctl enable --now "$APP-update.path" >/dev/null 2>&1 ||
@@ -477,6 +496,7 @@ start_service() {
   fi
 
   say "Starte Dienst"
+  rm -f "$STATE_DIR/listen-address" # written again by the server
   systemctl restart "$APP" || true
   if wait_healthy; then return 0; fi
 
@@ -498,11 +518,9 @@ start_service() {
 }
 
 wait_healthy() {
-  local port url
-  port=$(config_get PORT)
-  url="http://127.0.0.1:${port:-8080}/healthz"
-  local rc
+  local url rc
   for _ in $(seq 1 30); do
+    url="http://127.0.0.1:$(listen_get PORT)/healthz"
     if http_ok "$url"; then return 0; else rc=$?; fi
     if [[ $rc -eq 2 ]]; then # neither curl nor wget: fall back to the unit state
       sleep 3
@@ -517,8 +535,8 @@ wait_healthy() {
 
 summary() {
   local port host ip
-  port=$(config_get PORT)
-  host=$(config_get HOST)
+  port=$(listen_get PORT)
+  host=$(listen_get HOST)
   ip=$(hostname -I 2>/dev/null | awk '{print $1}')
   echo
   say "Fertig."
@@ -570,8 +588,8 @@ do_install() {
   ensure_config
   configure 0
   ensure_avahi
-  announce_service
   start_service
+  announce_service # after the start: the server tells its port
   refresh_https
   summary
   if ! https_enabled; then
@@ -659,6 +677,24 @@ do_https_off() {
   say "HTTPS entfernt (das Paket nginx bleibt installiert). Benachrichtigungen aufs Handy brauchen HTTPS."
 }
 
+# Run by lumo-port.service after every start of the server: PORT can be
+# changed in the web UI, nginx and the announcement have to follow.
+do_sync_port() {
+  need_root
+  local port
+  # Missing while install.sh restarts the server: it updates both itself.
+  [[ -n $(state_read listen-address) ]] || return 0
+  port=$(listen_get PORT)
+  if [[ -f $AVAHI_SERVICE_FILE ]] && ! grep -q "<port>$port</port>" "$AVAHI_SERVICE_FILE"; then
+    say "Port $port: Ankündigung im Netzwerk angepasst"
+    announce_service
+  fi
+  if https_enabled && ! grep -q "proxy_pass http://127.0.0.1:$port;" "$NGINX_SITE"; then
+    say "Port $port: nginx angepasst"
+    refresh_https
+  fi
+}
+
 # Run by lumo-update.service when the web UI asked for an update
 # (file $STATE_DIR/update-request with the version, written by the server).
 do_auto_update() {
@@ -702,6 +738,8 @@ do_configure() {
   fi
   if [[ $SKIP_SYSTEMD != 1 ]] && systemctl is-enabled --quiet "$APP" 2>/dev/null; then
     start_service
+    announce_service
+    refresh_https
   fi
 }
 
@@ -713,7 +751,7 @@ do_rollback() {
   mv "$PREFIX" "$PREFIX.new"
   mv "$PREFIX.old" "$PREFIX"
   mv "$PREFIX.new" "$PREFIX.old"
-  install -m 644 "$PREFIX/deploy/$APP.service" "$UNIT_FILE"
+  install_units
   start_service
   summary
 }
@@ -721,7 +759,7 @@ do_rollback() {
 do_uninstall() {
   need_root
   say "Entferne $APP"
-  systemd disable --now "$APP" "${UPDATE_UNITS[0]}" >/dev/null 2>&1 || true
+  systemd disable --now "$APP" "$APP-update.path" "$APP-port.path" >/dev/null 2>&1 || true
   rm -f "$UNIT_FILE" "${UPDATE_UNITS[@]/#/$UNIT_DIR/}"
   rm -f "$AVAHI_SERVICE_FILE"
   remove_https
@@ -745,5 +783,6 @@ case $action in
   https-off) do_https_off ;;
   rollback) do_rollback ;;
   uninstall) do_uninstall ;;
+  sync-port) do_sync_port ;;
   auto-update) do_auto_update ;;
 esac

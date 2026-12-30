@@ -291,6 +291,9 @@ class AppServer implements ServerControl {
       rethrow;
     }
     http.autoCompress = true;
+    if (env['UPDATER'] == 'systemd') {
+      _writeListenAddress(boot.dataDir, config.host, http.port, info);
+    }
 
     final update = UpdateService(
       currentVersion: buildVersion,
@@ -351,6 +354,22 @@ class AppServer implements ServerControl {
     }
     update.start();
     return server;
+  }
+
+  /// Tells install.sh and lumo-port.path (nginx, mDNS) where the server
+  /// listens: the web UI settings in the database are not visible to them.
+  static void _writeListenAddress(
+    String dataDir,
+    String host,
+    int port,
+    void Function(String) info,
+  ) {
+    final file = File('$dataDir${Platform.pathSeparator}listen-address');
+    try {
+      file.writeAsStringSync('HOST=$host\nPORT=$port\n', flush: true);
+    } on FileSystemException catch (e) {
+      info('Cannot write ${file.path}: ${e.message}');
+    }
   }
 
   /// `install.sh --configure` lists the keys it wrote to config.env in

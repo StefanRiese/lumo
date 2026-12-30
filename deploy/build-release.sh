@@ -127,7 +127,7 @@ cp -R build/release/server/bundle/lib/. "$STAGE/lib/"
 cp -R "$ROOT/web" "$STAGE/web"
 rm -f "$STAGE/web/README.md"
 cp "$ROOT/deploy/lumo.service" "$ROOT/deploy/lumo-update.path" \
-  "$ROOT/deploy/lumo-update.service" "$ROOT/deploy/lumo-cert" "$ROOT/deploy/lumo-cert.service" \
+  "$ROOT/deploy/lumo-update.service" "$ROOT/deploy/lumo-port.path" "$ROOT/deploy/lumo-port.service" "$ROOT/deploy/lumo-cert" "$ROOT/deploy/lumo-cert.service" \
   "$ROOT/deploy/lumo-cert.timer" "$ROOT/deploy/https.html" "$ROOT/deploy/install.sh" "$ROOT/deploy/README.md" "$STAGE/deploy/"
 chmod +x "$STAGE/deploy/install.sh"
 cp "$ROOT/server/.env.example" "$STAGE/config.env.example"

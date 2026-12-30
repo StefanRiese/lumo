@@ -899,6 +899,14 @@ void main() {
     );
   });
 
+  test('install.sh finds the address of the server in DATA_DIR', () async {
+    final s = await start({'UPDATER': 'systemd', 'HOST': '127.0.0.1'});
+    expect(
+      File('${dir.path}/listen-address').readAsStringSync(),
+      'HOST=127.0.0.1\nPORT=${s.port}\n',
+    );
+  });
+
   group('school meals (Caseda)', () {
     test('not set up: /api/meals answers meals_disabled', () async {
       final s = await start();

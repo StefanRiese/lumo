@@ -1,0 +1,12 @@
+# The port can be changed in the web UI: when the server (re)starts it writes the
+# address it listens on, and this root unit points nginx (HTTPS) and the
+# announcement in the network (mDNS) to it.
+[Unit]
+Description=Lumo: watch the port of the server
+
+[Path]
+PathChanged=/var/lib/lumo/listen-address
+Unit=lumo-port.service
+
+[Install]
+WantedBy=multi-user.target

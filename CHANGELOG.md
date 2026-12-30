@@ -21,6 +21,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 - „heute“ and „morgen“ in notifications were wrong on the days the clock changes.
 - WebUntis, Caseda and the school list: a connection that stopped halfway blocked the background sync.
 - Devices in use stay logged in: the cookie is renewed, not only the session on the server.
+- `install.sh`, HTTPS and the announcement in the network use the port set in the web UI and follow
+  a change of it.
 
 ### Security
 - A stored WebUntis or Caseda password is only used for the address and user it was saved for.
