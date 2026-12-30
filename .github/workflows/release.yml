@@ -36,7 +36,7 @@ jobs:
           fetch-depth: 0 # git describe for VERSION
       - uses: dart-lang/setup-dart@v1
         with:
-          sdk: 3.13.7
+          sdk: 3.14.5
       - name: Build
         shell: bash
         run: bash deploy/build-release.sh

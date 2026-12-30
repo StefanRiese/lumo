@@ -77,7 +77,7 @@ deploy/                 systemd units (incl. -update.path/.service), install.sh,
 
 ## Commands
 
-Dart SDK: `~/.local/bin/dart` (3.13.x). Run server commands in `server/`.
+Dart SDK: `~/.local/bin/dart` (3.14.x). Run server commands in `server/`.
 
 ```sh
 dart pub get
