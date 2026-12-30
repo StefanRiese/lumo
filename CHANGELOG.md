@@ -20,6 +20,7 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 - After changing an account to another person, data of the old account could appear again.
 - „heute“ and „morgen“ in notifications were wrong on the days the clock changes.
 - WebUntis, Caseda and the school list: a connection that stopped halfway blocked the background sync.
+- Devices in use stay logged in: the cookie is renewed, not only the session on the server.
 
 ### Security
 - A stored WebUntis or Caseda password is only used for the address and user it was saved for.

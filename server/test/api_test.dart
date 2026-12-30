@@ -178,6 +178,16 @@ void main() {
       expect(int.parse(r.headers['retry-after']!), greaterThan(0));
     });
 
+    test('me renews the cookie of a valid session only', () async {
+      final cookie = await login();
+      var r = await send('GET', '/api/auth/me', cookie: cookie);
+      final renewed = r.headers['set-cookie']!;
+      expect(renewed, startsWith('$cookie;'));
+      expect(renewed, contains('Max-Age=${30 * 24 * 3600}'));
+      r = await send('GET', '/api/auth/me', cookie: 'x=y');
+      expect(r.headers['set-cookie'], isNull);
+    });
+
     test('me and logout', () async {
       final cookie = await login();
       var r = await send('GET', '/api/auth/me', cookie: cookie);

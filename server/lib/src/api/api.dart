@@ -620,8 +620,17 @@ class Api {
     );
   }
 
-  Response _me(Request request) =>
-      _json(200, {'authenticated': sessions.validate(_sessionToken(request))});
+  /// The session is extended with every use; the cookie has to follow, or
+  /// the browser drops it [SessionStore.ttl] after the login.
+  Response _me(Request request) {
+    final token = _sessionToken(request);
+    final valid = sessions.validate(token);
+    return _json(
+      200,
+      {'authenticated': valid},
+      headers: valid ? {'set-cookie': _cookie(token!, sessions.ttl)} : const {},
+    );
+  }
 
   bool _authorized(Request request) =>
       !(control?.setupRequired ?? false) &&
