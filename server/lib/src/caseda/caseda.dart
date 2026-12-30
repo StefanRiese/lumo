@@ -8,6 +8,8 @@ import 'dart:io';
 import 'package:html/dom.dart';
 import 'package:html/parser.dart' as html;
 
+import '../util/dates.dart';
+
 /// One dish of a menu line on one day.
 class MealOffer {
   final DateTime date;
@@ -132,7 +134,7 @@ class CasedaGateway implements MealsGateway {
       int? balance;
       final orders = <MealOffer>[];
       for (var i = 0; i < weeks; i++) {
-        final (year, week) = isoWeek(today.add(Duration(days: 7 * i)));
+        final (year, week) = isoWeek(addDays(today, 7 * i));
         final w = await client.week(year, week);
         balance ??= w.balanceCents;
         orders.addAll(w.offers.where((o) => o.ordered > 0));

@@ -2,6 +2,7 @@ import '../api/cache.dart';
 import '../caseda/caseda.dart';
 import '../models/models.dart';
 import '../untis/untis.dart';
+import '../util/dates.dart';
 
 /// Cache keys of the portal data and how to restore them from JSON.
 abstract final class CacheKeys {
@@ -23,7 +24,7 @@ abstract final class CacheKeys {
   /// Range of `/api/calendar` without parameters: today … +60 days.
   static (DateTime, DateTime) defaultCalendarRange(DateTime now) {
     final start = DateTime(now.year, now.month, now.day);
-    return (start, start.add(const Duration(days: 60)));
+    return (start, addDays(start, 60));
   }
 
   static String ymd(DateTime d) =>

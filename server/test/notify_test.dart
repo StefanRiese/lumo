@@ -158,6 +158,26 @@ void main() {
       expect(d.pending.single.fingerprints, hasLength(1));
     });
 
+    test('days are counted by the calendar when the clock changes', () {
+      // Europe: 29.03.2026 has 23 hours, 25.10.2026 has 25.
+      for (final (d, t) in [
+        (DateTime(2026, 3, 29), DateTime(2026, 3, 30)),
+        (DateTime(2026, 10, 25), DateTime(2026, 10, 26)),
+      ]) {
+        expect(daysBetween(d, t), 1);
+        expect(daysBetween(t, d), -1);
+        expect(addDays(d, 1), t);
+        final n = detectSubstitutions(
+          [
+            SubstitutionDay(date: t, entries: [sub('1')], notices: const []),
+          ],
+          {},
+          d.add(const Duration(hours: 12)),
+        ).pending.single.notification;
+        expect(n.title, startsWith('Vertretung morgen'));
+      }
+    });
+
     test('SubstitutionFilter matching', () {
       Substitution s(String? klasse, [String? type]) =>
           Substitution(period: '1', className: klasse, type: type);

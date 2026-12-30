@@ -33,6 +33,7 @@ import 'cache.dart';
 import 'embedded_web.dart';
 import 'query_filters.dart';
 import 'server_control.dart';
+import '../util/dates.dart';
 
 /// How long each kind of data counts as fresh when the background sync does
 /// not cover it (disabled, outside active hours). Older entries are still
@@ -836,8 +837,7 @@ class Api {
     }
     final (defaultStart, defaultEnd) = CacheKeys.defaultCalendarRange(_now());
     final start = from ?? defaultStart;
-    final end =
-        to ?? (from == null ? defaultEnd : start.add(const Duration(days: 60)));
+    final end = to ?? (from == null ? defaultEnd : addDays(start, 60));
     if (end.isBefore(start)) {
       return _error(400, 'bad_request', '"to" must not be before "from"');
     }

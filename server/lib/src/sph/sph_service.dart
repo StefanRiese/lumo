@@ -8,6 +8,7 @@ import '../util/failure.dart';
 import 'errors.dart';
 import 'mappers.dart';
 import 'sph_gateway.dart';
+import '../util/dates.dart';
 
 /// Access to Schulportal Hessen for one account.
 ///
@@ -69,7 +70,7 @@ class SphService {
   Future<List<CalendarEntry>> calendar({DateTime? from, DateTime? to}) {
     final today = _today();
     final start = from ?? today;
-    final end = to ?? today.add(const Duration(days: 60));
+    final end = to ?? addDays(today, 60);
     if (end.isBefore(start)) {
       throw ArgumentError('"to" must not be before "from"');
     }

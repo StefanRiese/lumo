@@ -8,6 +8,7 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ### Fixed
 - The class filter treats „5eG“ and „05eG“ as the same class.
+- „heute“ and „morgen“ in notifications were wrong on the days the clock changes.
 
 ## [0.32.0] – 2026-12-30
 

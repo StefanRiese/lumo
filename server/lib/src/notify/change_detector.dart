@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import 'package:html_unescape/html_unescape.dart';
 
 import '../models/models.dart';
+import '../util/dates.dart';
 import 'notifier.dart';
 
 /// A notification and the fingerprints it covers. Fingerprints are marked as
@@ -62,8 +63,7 @@ String fingerprint(List<Object?> parts) => sha256
 const _weekdays = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
 String _dayLabel(DateTime date, DateTime today) {
-  final d = DateTime(date.year, date.month, date.day);
-  final diff = d.difference(today).inDays;
+  final diff = daysBetween(today, date);
   final dm =
       '${date.day.toString().padLeft(2, '0')}.${date.month.toString().padLeft(2, '0')}.';
   final wd = _weekdays[date.weekday - 1];
@@ -147,7 +147,7 @@ Detection detectSubstitutions(
     newCount += newEntries.length;
     allNew.addAll(newFps);
     allNewEntries.add((day.date, newEntries));
-    final soon = day.date.difference(today).inDays <= 1;
+    final soon = daysBetween(today, day.date) <= 1;
     pending.add(
       PendingNotification(
         AppNotification(
@@ -175,7 +175,7 @@ Detection detectSubstitutions(
         );
       }
     }
-    final soon = allNewEntries.any((d) => d.$1.difference(today).inDays <= 1);
+    final soon = allNewEntries.any((d) => daysBetween(today, d.$1) <= 1);
     pending
       ..clear()
       ..add(

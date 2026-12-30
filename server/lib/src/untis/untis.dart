@@ -9,6 +9,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../util/dates.dart';
+
 /// A lesson that WebUntis marks as changed.
 class UntisChange {
   final DateTime date;
@@ -475,7 +477,7 @@ class UntisClient {
   /// Changes of the own class from [from] for [days] days.
   Future<List<UntisChange>> changes(DateTime from, {int days = 14}) async {
     final (byStart, byEnd) = await timeGrid();
-    final json = await entries(from, from.add(Duration(days: days - 1)));
+    final json = await entries(from, addDays(from, days - 1));
     return mapUntisEntries(json, periodByStart: byStart, periodByEnd: byEnd);
   }
 
@@ -491,19 +493,17 @@ class UntisClient {
       today.day - (today.weekday - 1),
     );
     final (byStart, byEnd) = await timeGrid();
-    final last = today.add(Duration(days: days - 1));
+    final last = addDays(today, days - 1);
     final json = await entries(
       monday,
-      last.isAfter(monday.add(const Duration(days: 11)))
-          ? last
-          : monday.add(const Duration(days: 11)),
+      last.isAfter(addDays(monday, 11)) ? last : addDays(monday, 11),
     );
     final changes = mapUntisEntries(
       json,
       periodByStart: byStart,
       periodByEnd: byEnd,
     ).where((c) => !c.date.isBefore(today)).toList();
-    final weeks = monday.add(const Duration(days: 12));
+    final weeks = addDays(monday, 12);
     final lessons = mapUntisLessons(
       json,
     ).where((l) => l.date.isBefore(weeks) && l.date.weekday <= 5).toList();

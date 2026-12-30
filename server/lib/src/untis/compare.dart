@@ -1,4 +1,5 @@
 import '../models/models.dart';
+import '../util/dates.dart';
 import 'untis.dart';
 
 /// One difference between the Schulportal timetable and WebUntis.
@@ -69,8 +70,7 @@ List<TimetableDifference> compareTimetables(
   final current = timetable.currentWeek;
   String? weekOf(DateTime date) {
     if (!hasWeeks || current == null) return null;
-    final sameWeek =
-        date.difference(monday).inDays ~/ 7 % 2 == 0; // 0 = this week
+    final sameWeek = daysBetween(monday, date) ~/ 7 % 2 == 0; // 0 = this week
     return sameWeek ? current : (current == 'A' ? 'B' : 'A');
   }
 
