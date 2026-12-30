@@ -12,6 +12,15 @@ import { stable } from './settings-form.js';
 
 const DEFAULT_CASEDA = 'https://www.caseda-schulmenue.de';
 
+const sameText = (a, b) => a.trim().toLowerCase() === (b ?? '').trim().toLowerCase();
+const originOf = (url) => {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return url;
+  }
+};
+
 const changed = (detail = {}) => window.dispatchEvent(new CustomEvent('lumo:accounts-changed', { detail }));
 
 /**
@@ -86,8 +95,18 @@ function accountFields({ account = null, defaultSchool, onChange = () => {}, hea
       if (caseda.box.checked && (!casedaUser.value.trim() || (!account?.caseda && !casedaPassword.value))) {
         return 'Für das Schulessen werden E-Mail und Passwort des Caseda-Kontos gebraucht.';
       }
+      if (caseda.box.checked && account?.caseda && !casedaPassword.value
+        && (!sameText(casedaUser.value, account.caseda.username)
+          || originOf(casedaUrl.value.trim() || DEFAULT_CASEDA) !== originOf(account.caseda.url))) {
+        return 'Bei einer anderen Adresse oder E-Mail für das Schulessen bitte auch das Passwort eingeben.';
+      }
       if (untis.box.checked && (!untisServer.value.trim() || !untisUser.value.trim() || (!account?.untis && !untisPassword.value))) {
         return 'Für WebUntis werden Adresse, Benutzername und Passwort gebraucht.';
+      }
+      if (untis.box.checked && account?.untis && !untisPassword.value
+        && (!sameText(untisUser.value, account.untis.username)
+          || !untisServer.value.toLowerCase().includes(account.untis.server.toLowerCase()))) {
+        return 'Bei einer anderen Adresse oder einem anderen Benutzernamen für WebUntis bitte auch das Passwort eingeben.';
       }
       return null;
     },

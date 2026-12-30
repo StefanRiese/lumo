@@ -332,7 +332,9 @@ session cookie (the setup is complete).
 
 Tries the logins of an account body (same fields as `POST /api/accounts`) without storing
 anything. With `"id": "<account>"` fields that are not sent and empty passwords come from that
-account, so a form can test the stored passwords. → `200 {"ok": true, "checked": ["schulportal",
+account, so a form can test the stored passwords. The stored Caseda / WebUntis password is only
+used for the same address and username; otherwise the password has to be sent, too (also with
+`PUT`). → `200 {"ok": true, "checked": ["schulportal",
 "caseda", "untis"]}` (what was tried), the errors of `POST /api/accounts`, `404 unknown_account`.
 Works with the setup token during the setup and shares the limit of 5 logins per 5 minutes.
 

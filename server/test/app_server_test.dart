@@ -860,13 +860,30 @@ void main() {
           '/api/accounts/$id',
           cookie: cookie,
           json: {
-            'untis': {'username': 'klasse6e'},
+            'untis': {'school': 'andere-schule'},
           },
         );
         expect(r.status, 200, reason: '${r.body}');
-        expect(untisLogins.last.username, 'klasse6e');
+        expect(untisLogins.last.username, 'klasse5e');
         expect(untisLogins.last.password, 'gespeichert');
-        expect(untisLogins.last.school, 'meine-schule');
+        expect(untisLogins.last.school, 'andere-schule');
+
+        // The stored password is not sent anywhere else.
+        final before = untisLogins.length;
+        for (final change in [
+          {'server': 'fremd.example.com'},
+          {'username': 'klasse6e'},
+        ]) {
+          r = await call(
+            'PUT',
+            '/api/accounts/$id',
+            cookie: cookie,
+            json: {'untis': change},
+          );
+          expect(r.status, 400);
+          expect('${r.body}', contains('needs its password'));
+        }
+        expect(untisLogins, hasLength(before));
 
         r = await call(
           'PUT',

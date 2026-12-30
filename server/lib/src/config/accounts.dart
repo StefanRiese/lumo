@@ -146,13 +146,25 @@ class AccountConfig {
       } else {
         final m = c.cast<String, Object?>();
         final user = text(m, 'username') ?? base?.caseda?.username;
-        final pw = text(m, 'password') ?? base?.caseda?.password;
         final url = Uri.tryParse(
           text(m, 'url') ??
               base?.caseda?.url.toString() ??
               'https://www.caseda-schulmenue.de',
         );
-        if (user == null || pw == null) {
+        // The stored password only goes to where it belongs.
+        final old = base?.caseda;
+        final same =
+            old != null &&
+            user?.toLowerCase() == old.username.toLowerCase() &&
+            url != null &&
+            url.isScheme('https') &&
+            url.origin == old.url.origin;
+        final pw = text(m, 'password') ?? (same ? old.password : null);
+        if (pw == null && old != null && user != null) {
+          problems.add(
+            'Caseda: another address or username needs its password',
+          );
+        } else if (user == null || pw == null) {
           problems.add('Caseda: username and password are both needed');
         } else if (url == null || !url.isScheme('https') || url.host.isEmpty) {
           problems.add('Caseda: the address must be an https URL');
@@ -176,8 +188,17 @@ class AccountConfig {
             ? null
             : UntisConfig.parseServer(serverRaw);
         final user = text(m, 'username') ?? base?.untis?.username;
-        final pw = text(m, 'password') ?? base?.untis?.password;
-        if (serverRaw == null || user == null || pw == null) {
+        final old = base?.untis;
+        final same =
+            old != null &&
+            user?.toLowerCase() == old.username.toLowerCase() &&
+            server == old.server;
+        final pw = text(m, 'password') ?? (same ? old.password : null);
+        if (pw == null && old != null && user != null && server != null) {
+          problems.add(
+            'WebUntis: another address or username needs its password',
+          );
+        } else if (serverRaw == null || user == null || pw == null) {
           problems.add('WebUntis: address, username and password are needed');
         } else if (server == null) {
           problems.add('WebUntis: the address must be like xyz.webuntis.com');

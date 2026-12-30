@@ -56,6 +56,8 @@ const PROBLEMS = [
   [/A password is required/, 'Das Passwort fehlt.'],
   [/already set up/, 'Dieses Schulportal-Konto ist bereits eingerichtet.'],
   [/At most \d+ further accounts/, 'Es können nicht noch mehr Kinder eingerichtet werden.'],
+  [/Caseda: another address/, 'Bei einer anderen Adresse oder E-Mail für das Schulessen bitte auch das Passwort eingeben.'],
+  [/WebUntis: another address/, 'Bei einer anderen Adresse oder einem anderen Benutzernamen für WebUntis bitte auch das Passwort eingeben.'],
   [/Caseda: username and password/, 'Für das Schulessen werden E-Mail und Passwort des Caseda-Kontos gebraucht.'],
   [/Caseda: the address/, 'Die Adresse des Bestellsystems muss mit https:// beginnen.'],
   [/WebUntis: address, username/, 'Für WebUntis werden Adresse, Benutzername und Passwort gebraucht.'],
