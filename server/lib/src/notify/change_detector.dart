@@ -6,6 +6,8 @@ import 'package:crypto/crypto.dart';
 import 'package:html_unescape/html_unescape.dart';
 
 import '../models/models.dart';
+import '../storage/settings_store.dart';
+import '../util/class_names.dart';
 import '../util/dates.dart';
 import 'notifier.dart';
 
@@ -108,11 +110,16 @@ String substitutionLine(Substitution s) {
 /// New or changed substitutions for today and later, one notification per day.
 /// Entries not accepted by [include] (e.g. other classes) are recorded as
 /// seen without notification.
+///
+/// Until 0.32 the fingerprint had no class. With [acceptLegacy] (the first
+/// run after the update) entries known by their old fingerprint count as
+/// seen, so the update does not announce the whole plan again.
 Detection detectSubstitutions(
   List<SubstitutionDay> days,
   Set<String> seen,
   DateTime now, {
   bool Function(Substitution s)? include,
+  bool acceptLegacy = false,
 }) {
   final today = DateTime(now.year, now.month, now.day);
   final current = <String>{};
@@ -126,8 +133,7 @@ Detection detectSubstitutions(
     final newEntries = <Substitution>[];
     final newFps = <String>{};
     for (final s in day.entries) {
-      final f = fingerprint([
-        'sub',
+      final parts = [
         day.date.toIso8601String().substring(0, 10),
         s.period,
         s.subject,
@@ -136,9 +142,18 @@ Detection detectSubstitutions(
         s.substitute,
         s.room,
         s.note,
-      ]);
-      current.add(f);
-      if (!seen.contains(f) && (include == null || include(s))) {
+      ];
+      // The plan lists the whole school: without the class, the same line of
+      // another class would hide the own one.
+      final classes = SubstitutionFilter.classesOf(
+        s.className,
+      ).map(normalizeClass).toSet().toList()..sort();
+      final f = fingerprint(['sub2', ...parts, classes.join(',')]);
+      final known =
+          seen.contains(f) ||
+          (acceptLegacy && seen.contains(fingerprint(['sub', ...parts])));
+      if (!current.add(f)) continue; // listed twice
+      if (!known && (include == null || include(s))) {
         newEntries.add(s);
         newFps.add(f);
       }

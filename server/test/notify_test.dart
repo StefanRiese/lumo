@@ -158,6 +158,53 @@ void main() {
       expect(d.pending.single.fingerprints, hasLength(1));
     });
 
+    test('substitutions: the same line of another class is its own entry', () {
+      List<SubstitutionDay> plan(List<String> classes) => [
+        SubstitutionDay(
+          date: DateTime(2026, 11, 10),
+          entries: [
+            for (final c in classes)
+              Substitution(period: '1', type: 'Entfall', className: c),
+          ],
+          notices: const [],
+        ),
+      ];
+      const filter = SubstitutionFilter(classes: ['05eG']);
+      final first = detectSubstitutions(
+        plan(['07aG']),
+        {},
+        now,
+        include: filter.matches,
+      );
+      expect(first.pending, isEmpty);
+      final d = detectSubstitutions(
+        plan(['07aG', '05eG']),
+        first.current,
+        now,
+        include: filter.matches,
+      );
+      expect(d.pending, hasLength(1));
+      // Only written differently: nothing new.
+      expect(
+        detectSubstitutions(plan(['5eG']), d.current, now).pending,
+        isEmpty,
+      );
+    });
+
+    test('substitutions: old fingerprints count only when asked for', () {
+      final old = {
+        for (final s in days.last.entries)
+          fingerprint([
+            'sub', '2026-11-10', s.period, s.subject, s.previousSubject, //
+            s.type, s.substitute, s.room, s.note,
+          ]),
+      };
+      final update = detectSubstitutions(days, old, now, acceptLegacy: true);
+      expect(update.pending, isEmpty);
+      expect(update.current, hasLength(2));
+      expect(detectSubstitutions(days, old, now).pending, isNotEmpty);
+    });
+
     test('days are counted by the calendar when the clock changes', () {
       // Europe: 29.03.2026 has 23 hours, 25.10.2026 has 25.
       for (final (d, t) in [
@@ -433,6 +480,44 @@ void main() {
         expect(poller.status(k).baseline, isTrue);
         expect(poller.status(k).lastError, isNull);
       }
+    });
+
+    test('the update to fingerprints with class announces nothing', () async {
+      await poller.runNow([WatchKind.substitutions]);
+      const marker = 'poll:substitutions:fingerprints';
+      expect(db.getJson(marker), isNotNull);
+
+      // State of version 0.32: old fingerprints, no marker.
+      final days = await service.substitutions();
+      final old = AppDatabase.inMemory()
+        ..setJson('poll:substitutions', db.getJson('poll:substitutions')!)
+        ..markSeen('substitutions', [
+          for (final d in days)
+            for (final s in d.entries)
+              fingerprint([
+                'sub', d.date.toIso8601String().substring(0, 10), //
+                s.period, s.subject, s.previousSubject, s.type,
+                s.substitute, s.room, s.note,
+              ]),
+        ], clock);
+      final sync2 = SyncService(
+        service: service,
+        cache: Api.createCache(now: () => clock),
+        db: old,
+        config: const SyncConfig(pause: Duration.zero),
+        now: () => clock,
+      );
+      final updated = Poller(
+        sync: sync2,
+        db: old,
+        notifier: notifier,
+        now: () => clock,
+      );
+      expect(await updated.runNow([WatchKind.substitutions]), 0);
+      expect(await updated.runNow([WatchKind.substitutions]), 0);
+      expect(old.getJson(marker), isNotNull);
+      await sync2.stop();
+      old.close();
     });
 
     test('new homework and grades are notified once', () async {

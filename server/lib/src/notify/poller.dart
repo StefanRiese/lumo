@@ -196,6 +196,7 @@ class Poller {
         seen,
         _now(),
         include: substitutionFilter?.call().matches,
+        acceptLegacy: db.getJson(_fingerprintKey) == null,
       ),
       WatchKind.homework => detectHomework(data as List<Homework>, {
         ...seen,
@@ -208,7 +209,14 @@ class Poller {
       ),
     };
     _sentTotal += await _process(kind, detection);
+    if (kind == WatchKind.substitutions &&
+        db.getJson(_fingerprintKey) == null) {
+      db.setJson(_fingerprintKey, {'version': 2});
+    }
   }
+
+  /// Set once all known substitutions have fingerprints with the class.
+  static const _fingerprintKey = 'poll:substitutions:fingerprints';
 
   static const _balanceKey = 'poll:balance';
 
