@@ -62,7 +62,8 @@ class AppConfig {
   /// Set the `Secure` flag on the session cookie (enable behind HTTPS).
   final bool cookieSecure;
 
-  /// Use the first X-Forwarded-For address as client IP (behind a proxy).
+  /// Use the last X-Forwarded-For address (the one the proxy added) as client
+  /// IP.
   final bool trustProxy;
   final Duration sessionTtl;
 

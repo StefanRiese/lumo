@@ -76,7 +76,7 @@ Set-Cookie: sph_session=…; Path=/; HttpOnly; SameSite=Strict; Max-Age=2592000
   restarts of the server.
 - 5 wrong passwords within 15 minutes from one client → `429 too_many_attempts` with a
   `Retry-After` header (seconds). Behind a reverse proxy the client is identified by
-  `X-Forwarded-For` if `TRUST_PROXY` is on.
+  the last address in `X-Forwarded-For` (the one the proxy added) if `TRUST_PROXY` is on.
 - With `COOKIE_SECURE` on, the cookie is only sent over HTTPS.
 - While the server is not set up: `503 setup_required`.
 

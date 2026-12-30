@@ -678,7 +678,9 @@ class Api {
     if (trustProxy) {
       final forwarded = request.headers['x-forwarded-for'];
       if (forwarded != null && forwarded.trim().isNotEmpty) {
-        return forwarded.split(',').first.trim();
+        // The proxy adds the address it sees at the end; everything before
+        // it comes from the client and can be made up.
+        return forwarded.split(',').last.trim();
       }
     }
     final info = request.context['shelf.io.connection_info'];

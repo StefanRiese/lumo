@@ -192,6 +192,31 @@ void main() {
       expect(codes.where((c) => c == 429), hasLength(4));
     });
 
+    test('behind a proxy only the address it added counts', () async {
+      final proxied = Api(
+        service: service,
+        passwordHash: _hash,
+        trustProxy: true,
+        limiter: LoginRateLimiter(maxFailures: 2, now: () => now),
+        now: () => now,
+      ).handler;
+      Future<int> attempt(String forwarded) async => (await proxied(
+        Request(
+          'POST',
+          Uri.parse('http://localhost/api/auth/login'),
+          body: jsonEncode({'password': 'x'}),
+          headers: {
+            'content-type': 'application/json',
+            'x-forwarded-for': forwarded,
+          },
+        ),
+      )).statusCode;
+      expect(await attempt('1.1.1.1, 10.0.0.5'), 401);
+      expect(await attempt('2.2.2.2, 10.0.0.5'), 401);
+      expect(await attempt('3.3.3.3, 10.0.0.5'), 429, reason: 'made up');
+      expect(await attempt('10.0.0.6'), 401);
+    });
+
     test('me renews the cookie of a valid session only', () async {
       final cookie = await login();
       var r = await send('GET', '/api/auth/me', cookie: cookie);
