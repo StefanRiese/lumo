@@ -6,6 +6,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+## [0.30.2] – 2026-12-30
+
 ### Changed
 - Updated liblanis to 0.3.8 (timetable: a portal outage (HTTP 503) and an expired login are
   recognized as such) and the other packages (dio 5.12.0, sqlite3 3.9.4, html 0.15.8,
