@@ -24,6 +24,8 @@ export 'src/notify/change_detector.dart';
 export 'src/notify/notification_log.dart';
 export 'src/notify/notifier.dart';
 export 'src/notify/poller.dart';
+export 'src/notify/web_push.dart';
+export 'src/notify/web_push_crypto.dart';
 export 'src/server/app_server.dart';
 export 'src/sph/errors.dart';
 export 'src/sph/liblanis_gateway.dart';

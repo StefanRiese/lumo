@@ -6,6 +6,24 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+### Added
+- **Push notifications directly on the phone or computer (Web Push)**, without an extra app:
+  *Einstellungen → Benachrichtigungen → Auf diesem Gerät einschalten*. Each device chooses the
+  children it is notified about; the settings list all devices with test and remove. Messages are
+  encrypted for the device. Needs HTTPS (except on the computer the server runs on); on iPhone and
+  iPad Lumo must be installed on the home screen (iOS 16.4 or newer). See `deploy/README.md`.
+- API: `GET /api/push`, `POST /api/push/subscriptions`, `DELETE /api/push/subscriptions/{id}`,
+  `POST /api/push/subscriptions/{id}/test`; `GET /api/status` has the service `webpush`.
+
+### Removed
+- **ntfy.** After the update no messages are sent to ntfy any more: switch the notifications on
+  once on each device. `NTFY_URL`, `NTFY_TOPIC`, `NTFY_TOKEN` and `APP_URL` are ignored and can be
+  deleted from `config.env`; `PUT /api/server-settings` refuses them, and the service `ntfy` is
+  gone from `GET /api/status`.
+
+### Fixed
+- *Einstellungen → Entwickler* no longer shows a child's name twice in front of a notification.
+
 ## [0.30.2] – 2026-12-30
 
 ### Changed

@@ -49,19 +49,29 @@ Alternatively, `install.sh` asks in the terminal whether to enter the credential
 are written to `/etc/lumo/config.env` (readable by root only). On a new installation the
 Schulportal login in `config.env` becomes the first account on the first start (read once, then
 ignored); the accounts are managed in the web UI. `bash /opt/lumo/deploy/install.sh --configure`
-does that again later (for the web password and ntfy; it no longer asks for the Schulportal login of
+does that again later (for the web password; it no longer asks for the Schulportal login of
 an installation that is set up).
 
 **Where settings live:** settings made in the web UI are stored in the database
 (`/var/lib/lumo/lumo.db`) and take precedence over `config.env`.
 `install.sh --configure` hands the keys it writes back to `config.env`.
 
-## Push notifications (ntfy)
+## Push notifications
 
-Set up in the web UI under *Einstellungen → Benachrichtigungen* („Zufälliges Thema“
-creates a hard-to-guess topic), or with `install.sh --configure`. On your phone, install the **ntfy** app (Android: Play Store/F-Droid, iOS: App Store), tap **+** and
-subscribe to that topic on the same server (default `https://ntfy.sh`). Then open
-**Benachrichtigungen** (bell icon) in the web UI and press **Testnachricht senden**.
+Lumo sends notifications with **Web Push** directly to the browser or the installed app; no extra
+app or account is needed. Switch them on **on each device**: *Einstellungen → Benachrichtigungen →
+Auf diesem Gerät einschalten*, then press **Test**. With several children, each device can choose
+which ones it is notified about.
+
+**HTTPS is required** (rule of the browsers): over `http://lumo.local:8080` or the IP address
+notifications cannot be switched on. See [HTTPS](#access-from-outside-the-lan). Exception:
+`http://localhost` / `http://127.0.0.1` on the computer the server runs on.
+
+- **iPhone / iPad** (iOS 16.4 or newer): only in the installed app. In Safari open Lumo over
+  HTTPS, *Teilen → Zum Home-Bildschirm*, open Lumo from the home screen and switch them on there.
+- **Android, Windows, macOS, Linux**: in Chrome, Edge, Firefox or the installed app.
+- An app installed from the `http://` address does not count as HTTPS: install it again from the
+  `https://` address.
 
 What happens:
 
@@ -70,12 +80,21 @@ What happens:
   come from these syncs;
 - the first check after setup only records the current state (no flood of old entries);
 - new or changed substitutions, new homework and new grades are sent once each;
-  tapping a notification opens the matching page of the web UI (`APP_URL`);
+  tapping a notification opens the matching page;
 - grade values are **not** included by default (`NOTIFY_GRADE_VALUES='true'` to change);
-- if ntfy is unreachable, the notification is sent with the next check.
+- if no device can be reached, the notification is sent with the next check. If only some fail,
+  they are tried again for about an hour (not after a restart of the server);
+- logging out on a device ends its notifications; a new web UI password ends them on all
+  other devices.
 
-Privacy: on the public ntfy.sh server anyone who knows the topic name can read the messages.
-Keep the random name secret, or use your own ntfy server / an access token (`NTFY_TOKEN`).
+Privacy: the messages go through the push service of the browser maker (Apple, Google, Mozilla,
+Microsoft). They are encrypted for the device, so the service cannot read them; it does see when
+a message is sent and to which device. The server needs outgoing HTTPS connections to them.
+
+**Update from a version with ntfy:** ntfy is no longer supported. `NTFY_URL`, `NTFY_TOPIC`,
+`NTFY_TOKEN` and `APP_URL` are ignored and can be deleted from `config.env`. Switch the
+notifications on once on each device; the topic in the ntfy app can be removed.
+
 All settings: see `config.env.example` (`NOTIFY`, `SYNC`, `POLL_INTERVAL_MINUTES`,
 `GRADES_INTERVAL_MINUTES`, `CALENDAR_INTERVAL_MINUTES`, `TIMETABLE_INTERVAL_MINUTES`,
 `MEALS_INTERVAL_MINUTES`, `ACTIVE_HOURS`, …). Change them in the web UI (*Einstellungen →
@@ -104,7 +123,7 @@ The logins are tested before they are saved; removing a login switches the sourc
 | Update to the latest release | web UI: *Einstellungen → Entwickler → Update*, or `bash /opt/lumo/deploy/install.sh` |
 | Install a specific version | `bash /opt/lumo/deploy/install.sh --version v0.1.0` |
 | Back to the previous version | `bash /opt/lumo/deploy/install.sh --rollback` |
-| Change logins / web password / ntfy / sync | web UI: *Einstellungen* (web password and ntfy also `install.sh --configure`) |
+| Change logins / web password / notifications / sync | web UI: *Einstellungen* (web password also `install.sh --configure`) |
 | Status | `systemctl status lumo` |
 | Logs | `journalctl -u lumo -f` (failures with account `[id]`, cause and code location) |
 | Restart | web UI: *Einstellungen → Entwickler → Neustart*, or `systemctl restart lumo` (after editing config.env) |

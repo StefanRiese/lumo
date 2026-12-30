@@ -1,4 +1,5 @@
 ## Open
+- [ ] Web Push on real devices: Android phone, iPhone (installed app), after setting up HTTPS
 - [ ] macOS menu bar app: exit code 81 („restart“ from the web UI) starts the server again (cannot be tested on Linux; the release workflow only builds it)
 - [ ] Windows app: the restart button of the web UI restarts like the tray item „Neu starten“
 - [ ] test the tray menu (Windows) and the menu bar item (macOS) „Einstellungen“: they now open `/einstellungen` directly
@@ -12,7 +13,7 @@
 - [x] parent account checked against the real portal with liblanis 0.2.1 (courses, homework, grades, Stundenplan; fixes in 0.26.2 and 0.26.3)
 - [x] decision (2026-11-20): one Lumo account per child with its own student login; several pupils in one parent login are not supported (only the first pupil is shown, the parent timetable still uses the student parser)
 - [x] liblanis 0.2.1: issues #4 and #6 fixed upstream, `portal_fixes.dart` removed and `appletsOfAccount` removed (check a real parent account before the next release)
-- [x] decision: no offline mode (service worker) – will not be built
+- [x] decision: no offline mode – will not be built (the service worker `web/sw.js` only shows notifications)
 - [x] real server checked with 0.19.5 (2026-11-11): the update function took over the account, update from the web UI and the restart button work, two accounts and the parent account (Stundenplan, courses, open and done homework, Noten) work
 - [x] report the swallowed parse errors and the parent homework status to liblanis: https://github.com/lanis-mobile/liblanis/issues/5, https://github.com/lanis-mobile/liblanis/issues/6
 - [x] parent accounts: open homework showed as done (0.19.5)

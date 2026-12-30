@@ -23,6 +23,7 @@ import '../notify/notifier.dart';
 import '../net/ports.dart';
 import '../notify/notification_log.dart';
 import '../notify/poller.dart';
+import '../notify/web_push.dart';
 import '../sph/liblanis_gateway.dart';
 import '../sph/sph_gateway.dart';
 import '../sph/sph_service.dart';
@@ -98,8 +99,7 @@ class AppServer implements ServerControl {
   AppConfig _config;
   final UpdateService _update;
   final Future<void> Function()? _onRestart;
-  final Future<bool> Function(Uri server) _probeNtfy;
-  ({DateTime at, Uri server, bool ok})? _ntfyProbed;
+  final WebPushService _push;
   final AccountStore _accountStore;
 
   /// The accounts in display order; the first one answers the API paths
@@ -123,7 +123,7 @@ class AppServer implements ServerControl {
     this._config,
     this._update,
     this._onRestart,
-    this._probeNtfy,
+    this._push,
     this._setupToken,
   ) : startedConfig = _config,
       _accountStore = AccountStore(_db);
@@ -172,7 +172,7 @@ class AppServer implements ServerControl {
     int? passwordIterations,
     Future<void> Function()? onUpdateReady,
     Future<void> Function()? onRestart,
-    Future<bool> Function(Uri server)? ntfyProbe,
+    WebPushService Function(AppDatabase db)? webPush,
     HttpGet? updateGet,
   }) async {
     // Every line also goes to the buffer behind *Einstellungen → Entwickler*.
@@ -261,6 +261,8 @@ class AppServer implements ServerControl {
       throw AppServerException('$e', 78);
     }
 
+    final push = webPush?.call(db) ?? WebPushService(db, log: info);
+
     // Routes the requests to the accounts; serves no account itself.
     final api = Api(
       log: info,
@@ -273,6 +275,7 @@ class AppServer implements ServerControl {
       embeddedWeb: embedded,
       passwordIterations: passwordIterations,
       logs: logs,
+      push: push,
     );
 
     final HttpServer http;
@@ -283,6 +286,7 @@ class AppServer implements ServerControl {
       http = await _listen(handler, config.host, config.port);
     } on Object {
       await api.close();
+      push.close();
       db.close();
       rethrow;
     }
@@ -317,7 +321,7 @@ class AppServer implements ServerControl {
       config,
       update,
       onRestart,
-      ntfyProbe ?? probeNtfy,
+      push,
       null,
     );
     api
@@ -409,8 +413,8 @@ class AppServer implements ServerControl {
     log: info,
   );
 
-  /// Watches the synced data and notifies. Without ntfy the notifications
-  /// are only recorded in [log] (*Einstellungen → Entwickler*).
+  /// Watches the synced data and notifies. Without a registered device the
+  /// notifications are only recorded in [log] (*Einstellungen → Entwickler*).
   static Poller? _createPoller(
     SyncService sync,
     PortalState state,
@@ -418,28 +422,13 @@ class AppServer implements ServerControl {
     AppConfig config,
     NotificationLog log,
     void Function(String) info,
-    ({String name, String id})? Function() label,
+    Notifier notifier,
   ) {
     if (!config.poller.isActive) return null;
-    final ntfy = config.ntfy;
     return Poller(
       sync: sync,
       db: state,
-      delivers: ntfy != null,
-      notifier: ntfy == null
-          ? LoggingNotifier(null, log)
-          : LabeledNotifier(
-              LoggingNotifier(
-                NtfyNotifier(
-                  server: ntfy.server,
-                  topic: ntfy.topic,
-                  token: ntfy.token,
-                  appUrl: config.appUrl,
-                ),
-                log,
-              ),
-              label,
-            ),
+      notifier: LoggingNotifier(notifier, log),
       config: config.poller,
       substitutionFilter: () => settings.load().substitutionFilter,
       log: info,
@@ -457,6 +446,12 @@ class AppServer implements ServerControl {
   bool get _needsSetup => _config.needsSetup || _accounts.isEmpty;
 
   void _info(String m) => _log('${DateTime.now().toIso8601String()} $m', false);
+
+  /// Notifications went to ntfy before the update to Web Push.
+  bool get _usedNtfy =>
+      '${_base['NTFY_TOPIC'] ?? ''}${_web.loadRaw()['NTFY_TOPIC'] ?? ''}'
+          .trim()
+          .isNotEmpty;
 
   void _logStatus() {
     final c = _config;
@@ -482,17 +477,19 @@ class AppServer implements ServerControl {
     } else {
       _info('Background sync disabled (SYNC=false): data is loaded on demand');
     }
-    if (c.ntfy != null && c.poller.isActive) {
+    if (c.poller.isActive) {
+      final devices = _push.devices.length;
       _info(
-        'Notifications via ${c.ntfy!.server.host}: '
+        'Notifications (Web Push, $devices device${devices == 1 ? '' : 's'}): '
         '${c.poller.notifyValue.replaceAll(',', ', ')}'
         '${sc.enabled ? '' : ' (only on manual refresh, SYNC=false)'}',
       );
-    } else if (c.poller.isActive) {
-      _info(
-        'ntfy is not set up (NTFY_TOPIC): notifications are only listed in '
-        'Einstellungen → Entwickler, not sent',
-      );
+      if (devices == 0 && _usedNtfy) {
+        _info(
+          'ntfy is no longer supported, NTFY_* and APP_URL are ignored. Turn '
+          'on notifications on each device: Einstellungen → Benachrichtigungen',
+        );
+      }
     } else {
       _info('Notifications disabled (NOTIFY is empty)');
     }
@@ -509,22 +506,6 @@ class AppServer implements ServerControl {
   @override
   Future<Map<String, Object?>> healthStatus() async {
     final now = DateTime.now();
-    final ntfy = _config.ntfy;
-    final pollers = [for (final a in _accounts.values) ?a.api.poller];
-    // The ntfy server is asked at most once a minute.
-    bool? reachable;
-    if (ntfy != null) {
-      final last = _ntfyProbed;
-      if (last != null &&
-          last.server == ntfy.server &&
-          now.difference(last.at) < const Duration(minutes: 1)) {
-        reachable = last.ok;
-      } else {
-        final ok = await _probeNtfy(ntfy.server);
-        _ntfyProbed = (at: now, server: ntfy.server, ok: ok);
-        reachable = ok;
-      }
-    }
     return {
       'checkedAt': now.toUtc().toIso8601String(),
       'accounts': [
@@ -568,14 +549,7 @@ class AppServer implements ServerControl {
           },
       ],
       'services': [
-        ?healthOfNtfy(
-          configured: ntfy != null && _config.poller.isActive,
-          reachable: reachable,
-          statuses: [
-            for (final p in pollers)
-              for (final k in _config.poller.kinds) p.status(k),
-          ],
-        )?.toJson(),
+        if (_config.poller.isActive) ?healthOfWebPush(_push.devices)?.toJson(),
         ?healthOfUpdates(_update.status())?.toJson(),
       ],
     };
@@ -599,12 +573,6 @@ class AppServer implements ServerControl {
   Map<String, Object?> describeSettings() {
     final c = _config;
     final web = _web.load();
-    final effective = _merge(_base, web);
-    String? raw(String key) {
-      final v = effective[key]?.trim();
-      return v == null || v.isEmpty ? null : v;
-    }
-
     final values = <String, Object?>{
       'SYNC': c.sync.enabled,
       'POLL_INTERVAL_MINUTES': c.sync.interval.inMinutes,
@@ -613,12 +581,8 @@ class AppServer implements ServerControl {
       'TIMETABLE_INTERVAL_MINUTES': c.sync.slowInterval.inMinutes,
       'MEALS_INTERVAL_MINUTES': c.sync.mealsInterval.inMinutes,
       'ACTIVE_HOURS': '${c.sync.activeFromHour}-${c.sync.activeToHour}',
-      'NTFY_URL':
-          c.ntfy?.server.toString() ?? raw('NTFY_URL') ?? 'https://ntfy.sh',
-      'NTFY_TOPIC': c.ntfy?.topic ?? '',
       'NOTIFY': c.poller.notifyValue,
       'NOTIFY_GRADE_VALUES': c.poller.includeGradeValues,
-      'APP_URL': c.appUrl?.toString() ?? '',
       'HOST': c.host,
       'PORT': c.port,
       'SESSION_TTL_DAYS': c.sessionTtl.inDays,
@@ -633,12 +597,9 @@ class AppServer implements ServerControl {
     return {
       'setupRequired': _needsSetup,
       'values': values,
-      'secrets': {
-        'NTFY_TOKEN': (c.ntfy?.token ?? '').isNotEmpty,
-        'APP_PASSWORD': c.appPasswordHash.isNotEmpty,
-      },
+      'secrets': {'APP_PASSWORD': c.appPasswordHash.isNotEmpty},
       'sources': {
-        for (final k in [...values.keys, 'NTFY_TOKEN'])
+        for (final k in values.keys)
           k: web.containsKey(k)
               ? 'web'
               : _base.containsKey(k)
@@ -692,7 +653,7 @@ class AppServer implements ServerControl {
   }
 
   /// Applies a new configuration: every account gets a new sync and
-  /// notifications (schedule, ntfy, …).
+  /// notifications (schedule, kinds, …).
   Future<void> _reconfigure(AppConfig next) async {
     _api.passwordHash = next.appPasswordHash;
     _update.checkEnabled = next.updateCheck;
@@ -789,7 +750,7 @@ class AppServer implements ServerControl {
         _config,
         notifications,
         _logFor(c.id),
-        () => _label(c.id),
+        LabeledNotifier(WebPushNotifier(_push, c.id), () => _label(c.id)),
       )
       ..meals = c.caseda == null ? null : _mealsGateway(c.caseda!)
       ..mealsBalanceWarningCents = _config.mealsBalanceWarningCents
@@ -954,6 +915,7 @@ class AppServer implements ServerControl {
     await account.service.dispose();
     await account.cache.close();
     _db.resetPortalState(account.prefix);
+    _push.forgetAccount(id);
     _accounts.remove(id);
     _api.children.remove(id);
     _accountStore.save([for (final a in _accounts.values) a.config]);
@@ -1001,6 +963,7 @@ class AppServer implements ServerControl {
       await account.service.dispose();
       await account.cache.close();
     }
+    _push.close();
     _db.close();
   }();
 }

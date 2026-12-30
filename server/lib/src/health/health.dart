@@ -1,4 +1,4 @@
-import '../notify/poller.dart';
+import '../notify/web_push.dart';
 import '../sync/sync_service.dart';
 
 /// How a service is doing, as an LED: green, yellow, red, gray.
@@ -16,9 +16,9 @@ enum HealthState {
   unknown,
 }
 
-/// Health of one service (Schulportal, Caseda, WebUntis, ntfy, updates).
+/// Health of one service (Schulportal, Caseda, WebUntis, Web Push, updates).
 class ServiceHealth {
-  /// `schulportal`, `caseda`, `untis`, `ntfy` or `updates`.
+  /// `schulportal`, `caseda`, `untis`, `webpush` or `updates`.
   final String key;
 
   /// German name for the web UI.
@@ -149,48 +149,33 @@ ServiceHealth? healthOfTasks({
   return result(HealthState.ok, 'Verbunden', lastSuccess: lastSuccess);
 }
 
-/// Health of the ntfy server for notifications; null when notifications are
-/// off. [reachable] is the result of a check of the server (null = not known),
-/// [statuses] the state of every watched kind of every account.
-ServiceHealth? healthOfNtfy({
-  required bool configured,
-  required bool? reachable,
-  required Iterable<PollStatus> statuses,
-}) {
-  if (!configured) return null;
-  const name = 'Benachrichtigungen (ntfy)';
-  if (reachable == false) {
-    return const ServiceHealth(
-      key: 'ntfy',
-      name: name,
-      state: HealthState.error,
-      detail: 'Der ntfy-Server ist nicht erreichbar',
-    );
-  }
-  final failed = statuses
-      .where((s) => (s.lastError ?? '').startsWith('Senden fehlgeschlagen'))
-      .firstOrNull;
-  if (failed != null) {
-    return ServiceHealth(
-      key: 'ntfy',
-      name: name,
-      state: HealthState.error,
-      detail: failed.lastError!,
-    );
-  }
-  if (reachable == null) {
-    return const ServiceHealth(
-      key: 'ntfy',
-      name: name,
-      state: HealthState.unknown,
-      detail: 'Noch nicht geprüft',
-    );
-  }
-  return const ServiceHealth(
-    key: 'ntfy',
-    name: name,
-    state: HealthState.ok,
-    detail: 'Erreichbar',
+/// Health of the notifications: whether the last delivery to each device
+/// worked; null while no device is registered.
+ServiceHealth? healthOfWebPush(List<PushDevice> devices) {
+  if (devices.isEmpty) return null;
+  final failed = [
+    for (final d in devices)
+      if (d.lastError != null) d,
+  ];
+  final all = failed.length == devices.length;
+  return ServiceHealth(
+    key: 'webpush',
+    name: 'Benachrichtigungen',
+    state: failed.isEmpty
+        ? HealthState.ok
+        : all
+        ? HealthState.error
+        : HealthState.warn,
+    detail: failed.isEmpty
+        ? (devices.length == 1
+              ? '1 Gerät angemeldet'
+              : '${devices.length} Geräte angemeldet')
+        : 'Senden an ${failed.map((d) => d.name).join(', ')} fehlgeschlagen: '
+              '${failed.first.lastError}',
+    lastSuccess: devices
+        .map((d) => d.lastSuccess)
+        .nonNulls
+        .fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a),
   );
 }
 

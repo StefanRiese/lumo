@@ -46,15 +46,6 @@ class UntisConfig {
   }
 }
 
-/// ntfy push notification settings; null in [AppConfig.ntfy] = disabled.
-class NtfyConfig {
-  final Uri server;
-  final String topic;
-  final String? token;
-
-  const NtfyConfig({required this.server, required this.topic, this.token});
-}
-
 /// Server configuration from environment variables / `.env`.
 class AppConfig {
   /// PBKDF2 hash of the web UI password (see bin/hash_password.dart).
@@ -75,11 +66,6 @@ class AppConfig {
   final bool trustProxy;
   final Duration sessionTtl;
 
-  /// Push notifications; null = disabled (no background polling).
-  final NtfyConfig? ntfy;
-
-  /// Public URL of the web UI, used for links in notifications.
-  final Uri? appUrl;
   final PollerConfig poller;
 
   /// Background sync with Schulportal (also drives notifications).
@@ -103,8 +89,6 @@ class AppConfig {
     this.cookieSecure = false,
     this.trustProxy = false,
     this.sessionTtl = const Duration(days: 30),
-    this.ntfy,
-    this.appUrl,
     this.poller = const PollerConfig(),
     this.sync = const SyncConfig(),
     this.openBrowser = false,
@@ -123,7 +107,6 @@ class AppConfig {
 
   String get databasePath => '$dataDir/lumo.db';
 
-  static final _topicPattern = RegExp(r'^[-_A-Za-z0-9]{1,64}$');
   static final _hoursPattern = RegExp(r'^\s*(\d{1,2})\s*-\s*(\d{1,2})\s*$');
 
   /// Parses [env]; throws [ConfigException] listing all problems.
@@ -172,42 +155,6 @@ class AppConfig {
     final ttlDays = int.tryParse(get('SESSION_TTL_DAYS') ?? '30');
     if (ttlDays == null || ttlDays < 1) {
       problems.add('SESSION_TTL_DAYS must be a positive number');
-    }
-
-    // --- notifications ---
-    NtfyConfig? ntfy;
-    final topic = get('NTFY_TOPIC');
-    if (topic != null) {
-      final server = Uri.tryParse(get('NTFY_URL') ?? 'https://ntfy.sh');
-      if (server == null ||
-          !(server.isScheme('https') || server.isScheme('http')) ||
-          server.host.isEmpty) {
-        problems.add('NTFY_URL must be an http(s) URL');
-      } else if (!_topicPattern.hasMatch(topic)) {
-        problems.add(
-          'NTFY_TOPIC may only contain letters, digits, "-" and "_" (max. 64)',
-        );
-      } else {
-        ntfy = NtfyConfig(
-          server: server,
-          topic: topic,
-          token: get('NTFY_TOKEN'),
-        );
-      }
-    }
-
-    Uri? appUrl;
-    final appUrlRaw = get('APP_URL');
-    if (appUrlRaw != null) {
-      final u = Uri.tryParse(appUrlRaw);
-      if (u == null ||
-          !(u.isScheme('https') || u.isScheme('http')) ||
-          u.host.isEmpty) {
-        problems.add('APP_URL must be an http(s) URL');
-      } else {
-        // Trailing slash so relative paths resolve below it.
-        appUrl = u.path.endsWith('/') ? u : u.replace(path: '${u.path}/');
-      }
     }
 
     /// A sync interval in minutes (`null` after a problem was recorded).
@@ -285,8 +232,6 @@ class AppConfig {
       cookieSecure: _bool(env['COOKIE_SECURE']),
       trustProxy: _bool(env['TRUST_PROXY']),
       sessionTtl: Duration(days: ttlDays!),
-      ntfy: ntfy,
-      appUrl: appUrl,
       poller: PollerConfig(
         kinds: kinds,
         includeGradeValues: _bool(env['NOTIFY_GRADE_VALUES']),

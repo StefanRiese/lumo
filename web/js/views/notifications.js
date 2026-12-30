@@ -19,11 +19,9 @@ export async function render() {
     return h('div', null,
       back,
       pageHeader('Benachrichtigungen', badge('aus')),
-      empty('Push-Benachrichtigungen sind nicht eingerichtet.'),
+      empty('Kein Gerät ist für Benachrichtigungen angemeldet.'),
       h('p', null, h('a', { href: '/einstellungen#benachrichtigungen', class: 'settings-link' },
-        icon('settings'), 'In den Einstellungen einrichten')),
-      h('p', { class: 'hint' },
-        'Dort ein ntfy-Thema angeben, dann die ntfy-App installieren und dasselbe Thema abonnieren.'),
+        icon('settings'), 'In den Einstellungen einschalten')),
     );
   }
 
@@ -36,7 +34,7 @@ export async function render() {
       testButton.disabled = true;
       try {
         await api('/api/notifications/test', { method: 'POST' });
-        show(h('div', { class: 'notice' }, 'Testnachricht gesendet – sie sollte gleich in der ntfy-App erscheinen.'));
+        show(h('div', { class: 'notice' }, 'Testnachricht gesendet – sie sollte gleich auf den angemeldeten Geräten erscheinen.'));
       } catch (err) {
         show(errorBox(`Senden fehlgeschlagen: ${err.details?.message ?? errorMessage(err)}`));
       } finally {
@@ -72,7 +70,7 @@ export async function render() {
     pageHeader('Benachrichtigungen', badge('aktiv', 'ok')),
     h('section', { class: 'section' },
       h('dl', { class: 'facts' },
-        h('dt', null, 'Ziel'), h('dd', null, `ntfy (${info.target})`),
+        h('dt', null, 'Ziel'), h('dd', null, info.target),
         h('dt', null, 'Themen'), h('dd', null, info.kinds.map((k) => KIND_LABELS[k] ?? k).join(', ')),
         h('dt', null, 'Prüfung'), h('dd', null,
           `alle ${info.intervalMinutes} Min. (Noten alle ${info.gradesIntervalMinutes} Min.), ${from}–${to} Uhr`),

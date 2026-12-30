@@ -15,6 +15,8 @@ import '../config/server_settings.dart';
 import '../notify/notifier.dart';
 import '../notify/notification_log.dart';
 import '../notify/poller.dart';
+import '../storage/app_database.dart';
+import '../notify/web_push.dart';
 import '../models/models.dart';
 import '../sph/errors.dart';
 import '../sph/sph_service.dart';
@@ -84,7 +86,7 @@ const _eventPing = Duration(seconds: 25);
 ///   POST /api/update/check  look for a new release now
 ///   POST /api/update/install  install the latest release (202, async)
 ///   GET  /api/status        health of the services (Schulportal, Caseda, WebUntis,
-///                           ntfy, update check) for the LEDs
+///                           Web Push, update check) for the LEDs
 ///   POST /api/restart       restart the server (202; 409 where it cannot)
 /// While the server is not set up, the settings endpoints need the setup
 /// token (header X-Setup-Token) instead of a login.
@@ -95,6 +97,10 @@ const _eventPing = Duration(seconds: 25);
 ///   GET  /api/notifications/log      notifications of the last 7 days
 ///   POST /api/notifications/test     send a test notification
 ///   POST /api/notifications/check    check for changes now
+///   GET    /api/push        key for the browser and registered devices
+///   POST   /api/push/subscriptions  register this browser (or change it)
+///   DELETE /api/push/subscriptions/{id}       remove a device
+///   POST   /api/push/subscriptions/{id}/test  test message to one device
 /// Several children (accounts): every data endpoint above (account …
 /// notifications, `settings`, `refresh`, `sync`, `events`, `meals`) is also
 /// available as /api/accounts/{id}/… (without
@@ -149,9 +155,13 @@ class Api {
   /// (tests).
   final LogBuffer? logs;
 
-  /// Notifications; null = disabled. Without ntfy it only records
-  /// ([Poller.delivers] is false).
+  /// Notifications; null = disabled. Without a registered device it only
+  /// records ([Poller.delivers] is false).
   Poller? poller;
+
+  /// Devices with Web Push; null = not available (tests, and the instances of
+  /// the accounts: the endpoints are server-wide).
+  final WebPushService? push;
 
   /// The notifications of the last week of this account; null = not kept
   /// (tests).
@@ -205,6 +215,7 @@ class Api {
     this.webDir,
     this.embeddedWeb,
     this.poller,
+    this.push,
     SyncService? sync,
     this.control,
     this.passwordIterations,
@@ -336,6 +347,10 @@ class Api {
       ..get('/api/notifications/log', _notificationLog)
       ..post('/api/notifications/test', _notificationTest)
       ..post('/api/notifications/check', _notificationCheck)
+      ..get('/api/push', _pushInfo)
+      ..post('/api/push/subscriptions', _pushRegister)
+      ..delete('/api/push/subscriptions/<id>', _pushRemove)
+      ..post('/api/push/subscriptions/<id>/test', _pushTest)
       ..get('/api/accounts', _accounts)
       ..get('/api/status', _status)
       ..post('/api/restart', _restart)
@@ -592,7 +607,9 @@ class Api {
   }
 
   Response _logout(Request request) {
-    sessions.revoke(_sessionToken(request));
+    final token = _sessionToken(request);
+    sessions.revoke(token);
+    if (token != null) push?.removeSession(AppDatabase.hashToken(token));
     return _json(
       200,
       {'authenticated': false},
@@ -1061,7 +1078,11 @@ class Api {
       // Setup done: logged in right away.
       headers['set-cookie'] = _cookie(sessions.create(), sessions.ttl);
     } else if (passwordChanged) {
-      sessions.revokeAllExcept(_sessionToken(request));
+      final token = _sessionToken(request);
+      sessions.revokeAllExcept(token);
+      push?.removeAllExceptSession(
+        token == null ? null : AppDatabase.hashToken(token),
+      );
     }
     return _json(200, {
       'saved': true,
@@ -1302,23 +1323,22 @@ class Api {
     });
   }
 
+  static const _testMessage = AppNotification(
+    title: 'Lumo: Test',
+    message: 'Benachrichtigungen funktionieren.',
+    clickPath: '/benachrichtigungen',
+  );
+
   Future<Response> _notificationTest(Request request) async {
     if (!_authorized(request)) {
       return _error(401, 'unauthorized', 'Login required');
     }
     final p = poller;
     if (p == null || !p.delivers) {
-      return _error(409, 'notifications_disabled', 'NTFY_TOPIC is not set');
+      return _error(409, 'notifications_disabled', 'No device is registered');
     }
     try {
-      await p.notifier.send(
-        const AppNotification(
-          title: 'Schulportal: Test',
-          message: 'Benachrichtigungen funktionieren.',
-          tags: ['white_check_mark'],
-          clickPath: '/benachrichtigungen',
-        ),
-      );
+      await p.notifier.send(_testMessage);
       return Response(204);
     } on NotifyException catch (e) {
       return _error(502, 'notify_failed', e.message);
@@ -1326,7 +1346,7 @@ class Api {
   }
 
   /// The notifications of the last 7 days, newest first – also those that
-  /// were only recorded because ntfy is not set up.
+  /// were only recorded because no device is registered.
   Response _notificationLog(Request request) {
     if (!_authorized(request)) {
       return _error(401, 'unauthorized', 'Login required');
@@ -1345,11 +1365,68 @@ class Api {
     }
     final p = poller;
     if (p == null || !p.delivers) {
-      return _error(409, 'notifications_disabled', 'NTFY_TOPIC is not set');
+      return _error(409, 'notifications_disabled', 'No device is registered');
     }
     final sent = await p.runNow();
     return _json(200, {'sent': sent});
   }
+
+  // --- Web Push devices ----------------------------------------------------------
+
+  Future<Response> _withPush(
+    Request request,
+    FutureOr<Response> Function(WebPushService push, String session) action,
+  ) async {
+    if (!_authorized(request)) {
+      return _error(401, 'unauthorized', 'Login required');
+    }
+    final p = push;
+    if (p == null) return _error(404, 'not_found', 'Not available');
+    return action(p, AppDatabase.hashToken(_sessionToken(request)!));
+  }
+
+  Future<Response> _pushInfo(Request request) => _withPush(
+    request,
+    (push, session) => _json(200, {
+      'publicKey': push.publicKey,
+      'devices': [for (final d in push.devices) d.describe(session)],
+    }),
+  );
+
+  Future<Response> _pushRegister(Request request) =>
+      _withPush(request, (push, session) async {
+        final (body, bad) = await _accountBody(request);
+        if (bad != null) return bad;
+        try {
+          final device = push.register(
+            body!,
+            session: session,
+            knownAccounts: children.keys.toSet(),
+          );
+          return _json(200, device.describe(session));
+        } on FormatException catch (e) {
+          return _error(400, 'bad_request', e.message);
+        }
+      });
+
+  Future<Response> _pushRemove(Request request, String id) => _withPush(
+    request,
+    (push, session) => push.remove(id)
+        ? Response(204)
+        : _error(404, 'not_found', 'No such device'),
+  );
+
+  Future<Response> _pushTest(Request request, String id) =>
+      _withPush(request, (push, session) async {
+        final device = push.device(id);
+        if (device == null) return _error(404, 'not_found', 'No such device');
+        try {
+          await push.sendTo(device, _testMessage);
+          return Response(204);
+        } on NotifyException catch (e) {
+          return _error(502, 'notify_failed', e.message);
+        }
+      });
 
   // --- static web UI / fallbacks -----------------------------------------------
 

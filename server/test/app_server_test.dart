@@ -6,6 +6,7 @@ import 'package:lumo_server/lumo_server.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_gateway.dart';
+import 'support/fake_push_service.dart';
 
 /// Minimal portal school list (format of exporteur.php?a=schoollist).
 const _schoolList = '''
@@ -51,7 +52,7 @@ void main() {
   Future<AppServer> start([
     Map<String, String> env = const {},
     Future<void> Function()? onRestart,
-    Future<bool> Function(Uri server)? ntfyProbe,
+    WebPushService Function(AppDatabase db)? webPush,
   ]) async => server = await AppServer.start(
     {
       'DATA_DIR': dir.path,
@@ -61,7 +62,7 @@ void main() {
     },
     log: (_, _) {},
     onRestart: onRestart,
-    ntfyProbe: ntfyProbe,
+    webPush: webPush,
     gateway: (c) {
       logins.add(c);
       return gw;
@@ -198,10 +199,7 @@ void main() {
       );
       expect(settings.status, 200);
       expect(settings.body['setupRequired'], isTrue);
-      expect(settings.body['secrets'], {
-        'NTFY_TOKEN': false,
-        'APP_PASSWORD': false,
-      });
+      expect(settings.body['secrets'], {'APP_PASSWORD': false});
       expect(settings.body['values']['PORT'], s.port);
     });
 
@@ -335,16 +333,16 @@ void main() {
             )).headers,
           ),
           json: {
-            'settings': {'NTFY_TOPIC': 'aus-dem-web', 'APP_URL': 'http://web/'},
+            'settings': {'NOTIFY': 'grades', 'POLL_INTERVAL_MINUTES': 20},
           },
         )).status,
         200,
       );
       await s.stop();
-      File('${dir.path}/reset-web-settings').writeAsStringSync('NTFY_TOPIC\n');
-      s = await start({'NTFY_TOPIC': 'aus-der-datei'});
-      expect(s.config.ntfy?.topic, 'aus-der-datei');
-      expect(s.config.appUrl.toString(), 'http://web/', reason: 'not listed');
+      File('${dir.path}/reset-web-settings').writeAsStringSync('NOTIFY\n');
+      s = await start({'NOTIFY': 'homework'});
+      expect(s.config.poller.notifyValue, 'homework');
+      expect(s.config.sync.interval.inMinutes, 20, reason: 'not listed');
       expect(File('${dir.path}/reset-web-settings').existsSync(), isFalse);
     });
 
@@ -371,22 +369,18 @@ void main() {
       cookie = await completeSetup(s);
     });
 
-    test('notifications can be switched on without restart', () async {
-      var n = await call('GET', '/api/notifications', cookie: cookie);
-      expect(n.body['enabled'], isFalse);
+    test('notifications change without restart', () async {
       final r = await call(
         'PUT',
         '/api/server-settings',
         cookie: cookie,
         json: {
-          'settings': {'NTFY_TOPIC': 'sph-test-123', 'NOTIFY': 'homework'},
+          'settings': {'NOTIFY': 'homework'},
         },
       );
       expect(r.status, 200);
       expect(r.body['restartRequired'], isEmpty);
-      n = await call('GET', '/api/notifications', cookie: cookie);
-      expect(n.body['enabled'], isTrue);
-      expect(n.body['kinds'], ['homework']);
+      expect(s.config.poller.notifyValue, 'homework');
     });
 
     test('invalid values are reported, nothing is stored', () async {
@@ -504,44 +498,178 @@ void main() {
       ]);
       expect(jsonEncode(r.body), isNot(contains('geheim')));
     });
+  });
 
-    test('ntfy: asked at most once a minute, red when not reachable', () async {
-      var asked = 0;
-      var up = false;
-      final s = await start({}, null, (server) async {
-        asked++;
-        return up;
+  group('Web Push', () {
+    late FakePushService service;
+    late FakeBrowser browser;
+    late String cookie;
+
+    setUp(() async {
+      service = await FakePushService.start();
+      browser = FakeBrowser();
+      cookie = await completeSetup(
+        await start(
+          {'NTFY_TOPIC': 'alt'},
+          null,
+          (db) => WebPushService(db, allowInsecure: true),
+        ),
+      );
+    });
+
+    tearDown(() => service.close());
+
+    Future<String> login([String password = 'web-passwort']) async => cookieOf(
+      (await call(
+        'POST',
+        '/api/auth/login',
+        json: {'password': password},
+      )).headers,
+    );
+
+    Future<String> register(String name, String cookie) async {
+      final r = await call(
+        'POST',
+        '/api/push/subscriptions',
+        cookie: cookie,
+        json: {
+          'endpoint': service.endpoint(name),
+          'keys': browser.keys,
+          'name': name,
+        },
+      );
+      expect(r.status, 200, reason: '${r.body}');
+      return r.body['id'] as String;
+    }
+
+    Future<List<Map>> devices(String cookie) async =>
+        ((await call('GET', '/api/push', cookie: cookie)).body['devices']
+                as List)
+            .cast<Map>();
+
+    test('needs a login', () async {
+      expect((await call('GET', '/api/push')).status, 401);
+      expect(
+        (await call('POST', '/api/push/subscriptions', json: {})).status,
+        401,
+      );
+      expect((await call('DELETE', '/api/push/subscriptions/x')).status, 401);
+      expect(
+        (await call('POST', '/api/push/subscriptions/x/test')).status,
+        401,
+      );
+    });
+
+    test('register, test message, status, remove', () async {
+      Future<Object?> enabled() async => (await call(
+        'GET',
+        '/api/notifications',
+        cookie: cookie,
+      )).body['enabled'];
+      Future<Map?> led() async {
+        final r = await call('GET', '/api/status', cookie: cookie);
+        return (r.body['services'] as List)
+            .cast<Map>()
+            .where((x) => x['key'] == 'webpush')
+            .firstOrNull;
+      }
+
+      expect(await enabled(), isFalse);
+      expect(await led(), isNull);
+      final id = await register('handy', cookie);
+      expect(id, PushDevice.idOf(service.endpoint('handy')));
+      expect(await enabled(), isTrue);
+      expect((await led())!['state'], 'ok');
+
+      final list = await call('GET', '/api/push', cookie: cookie);
+      expect(base64UrlBytes(list.body['publicKey'] as String), hasLength(65));
+      expect(jsonEncode(list.body), isNot(contains(service.endpoint('handy'))));
+      expect((list.body['devices'] as List).single, {
+        'id': id,
+        'name': 'handy',
+        'accounts': null,
+        'created': isA<String>(),
+        'lastSuccess': null,
+        'lastError': null,
+        'currentSession': true,
       });
-      final cookie = await completeSetup(s);
-      await call(
+
+      var r = await call(
+        'POST',
+        '/api/push/subscriptions/$id/test',
+        cookie: cookie,
+      );
+      expect(r.status, 204);
+      expect(browser.decrypt(service.requests.single.body), {
+        'title': 'Lumo: Test',
+        'message': 'Benachrichtigungen funktionieren.',
+        'path': '/benachrichtigungen',
+      });
+
+      service.status['/handy'] = 500;
+      r = await call(
+        'POST',
+        '/api/push/subscriptions/$id/test',
+        cookie: cookie,
+      );
+      expect(r.status, 502);
+      expect(r.body['error']['code'], 'notify_failed');
+      expect((await led())!['state'], 'error');
+
+      r = await call('DELETE', '/api/push/subscriptions/$id', cookie: cookie);
+      expect(r.status, 204);
+      r = await call('DELETE', '/api/push/subscriptions/$id', cookie: cookie);
+      expect(r.status, 404);
+      expect(await enabled(), isFalse);
+    });
+
+    test('invalid registrations: 400', () async {
+      final r = await call(
+        'POST',
+        '/api/push/subscriptions',
+        cookie: cookie,
+        json: {'endpoint': 'x'},
+      );
+      expect(r.status, 400);
+    });
+
+    test('logout ends the notifications of that device only', () async {
+      final other = await login();
+      await register('a', cookie);
+      await register('b', other);
+      await call('POST', '/api/auth/logout', cookie: other);
+      final left = (await devices(cookie)).single;
+      expect(left['name'], 'a');
+      expect(left['currentSession'], isTrue);
+    });
+
+    test('a new web password keeps only the asking device', () async {
+      final other = await login();
+      await register('a', cookie);
+      await register('b', other);
+      final r = await call(
         'PUT',
         '/api/server-settings',
         cookie: cookie,
         json: {
-          'settings': {'NTFY_TOPIC': 'lumo-test-123'},
+          'appPassword': 'neues-passwort',
+          'currentPassword': 'web-passwort',
         },
       );
-      Future<Map> ntfy() async {
-        final r = await call('GET', '/api/status', cookie: cookie);
-        return (r.body['services'] as List).cast<Map>().firstWhere(
-          (x) => x['key'] == 'ntfy',
-        );
-      }
-
-      expect((await ntfy())['state'], 'error');
-      up = true;
-      expect((await ntfy())['state'], 'error', reason: 'cached for a minute');
-      expect(asked, 1);
+      expect(r.status, 200, reason: '${r.body}');
+      expect((await devices(cookie)).single['name'], 'a');
     });
 
-    test('no ntfy LED without notifications', () async {
-      final s = await start({}, null, (_) async => true);
-      final cookie = await completeSetup(s);
-      final r = await call('GET', '/api/status', cookie: cookie);
-      expect(
-        (r.body['services'] as List).cast<Map>().map((x) => x['key']),
-        isNot(contains('ntfy')),
+    test('the removed ntfy settings are refused', () async {
+      final r = await call(
+        'PUT',
+        '/api/server-settings',
+        cookie: cookie,
+        json: {
+          'settings': {'NTFY_TOPIC': 'x'},
+        },
       );
+      expect(r.status, 400);
     });
   });
 

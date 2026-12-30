@@ -29,7 +29,7 @@ class Detection {
 /// the details) instead of one notification each.
 const maxNotificationsPerRun = 8;
 
-/// ntfy refuses messages over 4096 bytes: a combined message stays below.
+/// Push services refuse messages over 4096 bytes: a combined message stays below.
 const _maxMessageBytes = 3500;
 
 /// Joins [parts] with [separator] into one message that fits [_maxMessageBytes].
@@ -91,11 +91,6 @@ String _truncate(String s, int max) {
   return t.length <= max ? t : '${t.substring(0, max - 1)}…';
 }
 
-bool _isCancellation(Substitution s) => RegExp(
-  r'entfall|fällt aus|ausfall',
-  caseSensitive: false,
-).hasMatch('${s.type ?? ''} ${s.note ?? ''}');
-
 /// Text line for one substitution, e.g.
 /// "3–4. Std. Deutsch: Vertretung · Schmitt · Raum A112 · Arbeitsblätter"
 String substitutionLine(Substitution s) {
@@ -153,7 +148,6 @@ Detection detectSubstitutions(
     allNew.addAll(newFps);
     allNewEntries.add((day.date, newEntries));
     final soon = day.date.difference(today).inDays <= 1;
-    final cancelled = newEntries.any(_isCancellation);
     pending.add(
       PendingNotification(
         AppNotification(
@@ -161,7 +155,6 @@ Detection detectSubstitutions(
               ? 'Vertretung ${_dayLabel(day.date, today)}'
               : '${newEntries.length} Vertretungen ${_dayLabel(day.date, today)}',
           message: newEntries.map(substitutionLine).join('\n'),
-          tags: [cancelled ? 'x' : 'warning'],
           priority: soon ? 4 : 3,
           clickPath: '/vertretungen',
         ),
@@ -190,11 +183,6 @@ Detection detectSubstitutions(
           AppNotification(
             title: '$newCount neue Vertretungen',
             message: _joinCapped(lines, '\n'),
-            tags: [
-              allNewEntries.any((d) => d.$2.any(_isCancellation))
-                  ? 'x'
-                  : 'warning',
-            ],
             priority: soon ? 4 : 3,
             clickPath: '/vertretungen',
           ),
@@ -227,7 +215,6 @@ Detection detectHomework(List<Homework> items, Set<String> seen) {
           message: _joinCapped([
             for (final (h, _) in fresh) '${h.courseName}\n${text(h)}',
           ], '\n\n'),
-          tags: const ['books'],
           clickPath: '/hausaufgaben',
         ),
         {for (final e in fresh) e.$2},
@@ -240,7 +227,6 @@ Detection detectHomework(List<Homework> items, Set<String> seen) {
         AppNotification(
           title: 'Hausaufgabe ${h.courseName}',
           message: text(h),
-          tags: const ['books'],
           clickPath: '/kurse/${Uri.encodeComponent(h.courseId)}',
         ),
         {f},
@@ -249,7 +235,7 @@ Detection detectHomework(List<Homework> items, Set<String> seen) {
 }
 
 /// New grades, one notification per course. The mark itself is only included
-/// when [includeValues] is set (ntfy topics may be readable by others).
+/// when [includeValues] is set (they show on the lock screen).
 Detection detectGrades(
   List<CourseGrades> courses,
   Set<String> seen, {
@@ -285,7 +271,6 @@ Detection detectGrades(
               ? 'Neue Note: ${c.course.name}'
               : '${fresh.length} neue Noten: ${c.course.name}',
           message: fresh.map((e) => gradeLine(e.$1)).join('\n'),
-          tags: const ['mortar_board'],
           clickPath: '/kurse/${Uri.encodeComponent(c.course.id)}',
         ),
         {for (final e in fresh) e.$2},
@@ -312,7 +297,6 @@ Detection detectGrades(
           AppNotification(
             title: '$newCount neue Noten',
             message: _joinCapped(lines, '\n'),
-            tags: const ['mortar_board'],
             clickPath: '/noten',
           ),
           allNew,

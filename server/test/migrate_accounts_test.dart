@@ -17,7 +17,7 @@ const _legacySettings = {
   'UNTIS_SERVER': 'schule.webuntis.com',
   'UNTIS_USERNAME': 'klasse5e',
   'UNTIS_PASSWORD': 'untis-pw',
-  'NTFY_TOPIC': 'lumo-topic-1',
+  'NOTIFY': 'homework',
 };
 
 void main() {
@@ -45,7 +45,7 @@ void main() {
 
   /// What 0.18 had in the database for the one account.
   void writeLegacyData() {
-    db.setJson('server-config', {..._legacySettings, 'APP_URL': 'http://x/'});
+    db.setJson('server-config', {..._legacySettings, 'PORT': '8081'});
     db.save('timetable', '{}', now);
     db.markSeen('homework', ['fp1'], now);
     db.setJson('sync:homework', {'failures': 0});
@@ -90,10 +90,7 @@ void main() {
   test('the old keys disappear from the web settings, the others stay', () {
     writeLegacyData();
     migrate();
-    expect(web.loadRaw(), {
-      'NTFY_TOPIC': 'lumo-topic-1',
-      'APP_URL': 'http://x/',
-    });
+    expect(web.loadRaw(), {'NOTIFY': 'homework', 'PORT': '8081'});
   });
 
   test('it runs once only', () {
@@ -251,7 +248,6 @@ void main() {
       expect(first['id'], 'main');
       expect(first['name'], 'Max');
       expect(first['caseda']['username'], 'eltern@example.org');
-      expect(server!.config.ntfy?.topic, 'lumo-topic-1');
 
       // The cached data of the old installation is served right away.
       final (status, tt) = await get('api/timetable', cookie);

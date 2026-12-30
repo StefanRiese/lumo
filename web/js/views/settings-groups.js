@@ -9,10 +9,11 @@ import { accounts } from '../accounts.js';
 import {
   autoColor, autoSubjectOf, getCourseOverrides, getCourses, getSubjectColors, getSubjects,
 } from '../colors.js';
+import { choosePushAccounts, disablePush, enablePush, pushProblem, pushState } from '../push.js';
 import { planValues, sortClasses } from '../substitution-filter.js';
 import { SCHEMES, getScheme, setScheme } from '../scheme.js';
 import { releaseNotes, waitForNewVersion } from '../update.js';
-import { checkbox, field, input, messageArea, randomTopic, schoolPicker } from './forms.js';
+import { checkbox, field, input, messageArea, schoolPicker } from './forms.js';
 import { bindCheck, bindText, stable } from './settings-form.js';
 
 const byName = (a, b) => a.localeCompare(b, 'de');
@@ -277,18 +278,116 @@ export function colorsGroup({ form }) {
     hasData ? [h('div', { class: 'button-row' }, resetAll), list] : empty('Keine Fächer gefunden.'));
 }
 
-// --- Benachrichtigungen (ntfy) -------------------------------------------------------------
+// --- Benachrichtigungen (Web Push) ---------------------------------------------------------
 
-export function notifyGroup({ form, v, secrets }) {
+const PUSH_PROBLEMS = {
+  insecure: 'Benachrichtigungen gehen nur über eine sichere Verbindung (https://). Diese Seite ist über http:// geöffnet. Lumo muss dafür über HTTPS erreichbar sein, zum Beispiel mit einem Reverse-Proxy oder Tailscale.',
+  homescreen: 'Auf iPhone und iPad gehen Benachrichtigungen nur in der installierten App (ab iOS 16.4): in Safari auf „Teilen“ und dann „Zum Home-Bildschirm“ tippen, Lumo dort öffnen und hier einschalten.',
+  denied: 'Benachrichtigungen sind für diese Seite im Browser blockiert. Bitte in den Einstellungen des Browsers oder Geräts erlauben.',
+  unsupported: 'Dieser Browser unterstützt keine Push-Benachrichtigungen.',
+};
+
+/**
+ * Switch, children and test for this device, and the list of all devices. Works at once, without
+ * the save button.
+ */
+function pushDevices() {
+  const msg = messageArea();
+  const box = h('div', { class: 'push-devices' }, h('p', { class: 'muted' }, 'Laden …'));
+
+  /** Runs a click: [action] returns the text to show, if any. */
+  const run = (action) => async (e) => {
+    const { currentTarget: button } = e;
+    button.disabled = true;
+    msg.clear();
+    try {
+      const text = await action();
+      await load();
+      if (text) msg.ok(text);
+    } catch (err) {
+      await load().catch(() => {});
+      msg.error(err instanceof ApiError ? err : new ApiError(0, 'push', PUSH_PROBLEMS[pushProblem()]
+        ?? 'Der Browser konnte die Benachrichtigungen nicht einschalten. Bitte die Internetverbindung prüfen.'));
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  const testButton = (id) => h('button', {
+    type: 'button', class: 'button small',
+    onclick: run(async () => {
+      await api(`/api/push/subscriptions/${id}/test`, { method: 'POST' });
+      return 'Testnachricht gesendet – sie sollte gleich erscheinen.';
+    }),
+  }, 'Test');
+
+  /** Children this device is notified about (only with several). */
+  const childChoice = (own) => {
+    if (accounts.length < 2) return null;
+    const checks = accounts.map((a) => [a.id, checkbox(a.name, !own.accounts || own.accounts.includes(a.id))]);
+    for (const [, c] of checks) {
+      c.box.addEventListener('change', async () => {
+        const chosen = checks.filter(([, x]) => x.box.checked).map(([id]) => id);
+        msg.clear();
+        if (chosen.length === 0) {
+          c.box.checked = true;
+          msg.error(new ApiError(400, 'push', 'Mindestens ein Kind auswählen oder die Benachrichtigungen ausschalten.'));
+          return;
+        }
+        try {
+          await choosePushAccounts(chosen.length === accounts.length ? null : chosen);
+          await load();
+        } catch (err) {
+          c.box.checked = !c.box.checked;
+          msg.error(err);
+        }
+      });
+    }
+    return h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Für'),
+      h('div', { class: 'inline-fields' }, checks.map(([, c]) => c.el)));
+  };
+
+  const load = async () => {
+    const { publicKey, devices, own } = await pushState();
+    const problem = pushProblem();
+    const others = devices.filter((d) => d !== own);
+    const names = (d) => d.accounts?.map((id) => accounts.find((a) => a.id === id)?.name).filter(Boolean).join(', ');
+    box.replaceChildren(...[
+      problem ? h('div', { class: 'notice' }, PUSH_PROBLEMS[problem])
+        : own ? h('p', null, h('span', { class: 'badge badge-ok' }, 'eingeschaltet'), ` ${own.name}`)
+          : h('p', { class: 'muted' }, 'Auf diesem Gerät ausgeschaltet.'),
+      own?.lastError ? h('p', { class: 'error-text' }, own.lastError) : null,
+      own ? childChoice(own) : null,
+      problem ? null : h('div', { class: 'button-row' }, own
+        ? [testButton(own.id), h('button', { type: 'button', class: 'button small', onclick: run(disablePush) }, 'Ausschalten')]
+        : h('button', {
+          type: 'button', class: 'button primary',
+          onclick: run(async () => {
+            if (await enablePush(publicKey)) return 'Eingeschaltet. Mit „Test“ lässt sich eine Testnachricht senden.';
+            throw new ApiError(0, 'push', 'Die Erlaubnis für Benachrichtigungen wurde nicht erteilt.');
+          }),
+        }, 'Auf diesem Gerät einschalten')),
+      others.length ? h('div', { class: 'field' },
+        h('span', { class: 'field-label' }, own ? 'Weitere Geräte' : 'Eingeschaltet auf'),
+        h('ul', { class: 'push-list' }, others.map((d) => h('li', null,
+          h('div', { class: 'push-name' }, d.name,
+            h('div', { class: 'muted' }, [`seit ${numericDate(new Date(d.created))}`, names(d)].filter(Boolean).join(' · ')),
+            d.lastError ? h('div', { class: 'error-text' }, d.lastError) : null),
+          testButton(d.id),
+          h('button', {
+            type: 'button', class: 'button small', 'aria-label': `${d.name} entfernen`,
+            onclick: run(async () => {
+              await api(`/api/push/subscriptions/${d.id}`, { method: 'DELETE' });
+            }),
+          }, 'Entfernen'))))) : null,
+    ].filter(Boolean));
+  };
+  load().catch((err) => box.replaceChildren(h('p', { class: 'error-text' }, errorMessage(err))));
+  return [box, msg.el];
+}
+
+export function notifyGroup({ form, v }) {
   const kinds = new Set(String(v.NOTIFY).split(',').filter(Boolean));
-  const url = bindText(form, 'NTFY_URL', input({ type: 'url', value: v.NTFY_URL ?? 'https://ntfy.sh' }));
-  const topic = bindText(form, 'NTFY_TOPIC', input({
-    id: 'ntfy-topic', value: v.NTFY_TOPIC ?? '', pattern: '[-_A-Za-z0-9]{1,64}', placeholder: 'leer = keine Benachrichtigungen',
-  }));
-  const token = bindText(form, 'NTFY_TOKEN', input({
-    type: 'password', autocomplete: 'off', placeholder: secrets.NTFY_TOKEN ? 'unverändert' : 'optional',
-  }), { secret: true });
-  const appUrl = bindText(form, 'APP_URL', input({ type: 'url', value: v.APP_URL ?? '', placeholder: 'z. B. http://192.168.1.50:8080' }));
   const checks = {
     substitutions: checkbox('Vertretungen', kinds.has('substitutions')),
     homework: checkbox('Hausaufgaben', kinds.has('homework')),
@@ -297,27 +396,17 @@ export function notifyGroup({ form, v, secrets }) {
   };
   form.add('server', 'NOTIFY', () => Object.entries(checks).filter(([, c]) => c.box.checked).map(([k]) => k).join(','));
   const values = bindCheck(form, 'NOTIFY_GRADE_VALUES', checkbox('Note in der Benachrichtigung anzeigen', v.NOTIFY_GRADE_VALUES));
-  const generate = h('button', {
-    type: 'button', class: 'button small',
-    onclick: () => {
-      topic.value = randomTopic();
-      form.touch();
-    },
-  }, 'Zufälliges Thema');
 
   return group('benachrichtigungen', 'Benachrichtigungen',
-    'Push-Nachrichten aufs Handy mit der App ntfy: dort das gleiche Thema abonnieren. Auf ntfy.sh kann jeder mitlesen, der das Thema kennt – daher einen langen Zufallsnamen verwenden.',
-    field('Server', url),
-    h('div', { class: 'field' },
-      h('label', { for: 'ntfy-topic' }, 'Thema'),
-      h('div', { class: 'inline-fields' }, topic, generate)),
-    field('Zugangstoken', token, secrets.NTFY_TOKEN ? 'Leer lassen, um das gespeicherte Token zu behalten.' : 'Nur für geschützte Themen nötig.'),
+    'Push-Nachrichten direkt aufs Handy oder in den Browser, auch wenn Lumo nicht geöffnet ist. Sie laufen verschlüsselt über den Dienst des Browser-Herstellers (Apple, Google, Mozilla, Microsoft).',
+    partLabel('Auf diesem Gerät'),
+    pushDevices(),
+    partLabel('Für alle Geräte'),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Benachrichtigen bei'),
       h('div', { class: 'inline-fields' }, Object.values(checks).map((c) => c.el)),
       h('span', { class: 'field-hint' }, 'Fehler beim Abgleich: eine Meldung, wenn ein Bereich dreimal hintereinander nicht geladen werden konnte, zum Beispiel weil das Schulportal seine Seiten geändert hat.')),
     values.el,
-    field('Adresse der Web-Oberfläche', appUrl, 'Für Links in den Benachrichtigungen.'),
-    h('p', { class: 'muted' }, h('a', { href: '/benachrichtigungen' }, 'Status und Testnachricht')));
+    h('p', { class: 'muted' }, h('a', { href: '/benachrichtigungen' }, 'Status der Benachrichtigungen')));
 }
 
 // --- Abgleich -------------------------------------------------------------------------------
@@ -403,7 +492,7 @@ export function accessGroup({ form, v, desktop }) {
     'Passwort, Anmeldedauer und Erreichbarkeit. Netzwerk-Einstellungen gelten erst nach einem Neustart des Servers.',
     partLabel('Passwort ändern', 'passwort'),
     field('Aktuelles Passwort', current),
-    field('Neues Passwort', next, 'Mindestens 8 Zeichen. Danach werden alle anderen Geräte abgemeldet.'),
+    field('Neues Passwort', next, 'Mindestens 8 Zeichen. Danach werden alle anderen Geräte abgemeldet und bekommen keine Benachrichtigungen mehr.'),
     field('Neues Passwort wiederholen', repeat),
     partLabel('Zugang'),
     field('Anmeldung gültig für … Tage', ttl),
@@ -626,7 +715,7 @@ export function developerGroup() {
       'Wann die Daten zuletzt vom Schulportal geholt wurden, wann es zuletzt geklappt hat und was fehlgeschlagen ist.',
       overview),
     group('entwickler-benachrichtigungen', 'Benachrichtigungen',
-      'Was in den letzten 7 Tagen an Benachrichtigungen ausgelöst wurde. Ohne eingerichtetes ntfy steht „nicht gesendet“ dabei.',
+      'Was in den letzten 7 Tagen an Benachrichtigungen ausgelöst wurde. „Nicht gesendet“ heißt: es war kein Gerät dafür angemeldet.',
       sentList),
     group('entwickler-log', 'Log',
       'Das Protokoll des Servers (die letzten 1000 Zeilen seit dem Start). Debug zeigt die Anfragen an den Server.',
@@ -657,7 +746,7 @@ async function loadOverview(box) {
 
 /**
  * The notifications of the last 7 days of all children, newest first – also those that were only
- * recorded because ntfy is not set up ("nicht gesendet").
+ * recorded because no device was registered ("nicht gesendet").
  */
 async function loadSent(box) {
   const results = await Promise.all(accounts.map(async (a) => {
@@ -680,7 +769,7 @@ async function loadSent(box) {
       e.message ? h('div', { class: 'muted' }, e.message) : null),
     e.delivered
       ? h('span', { class: 'badge badge-ok' }, 'gesendet')
-      : h('span', { class: 'badge badge-warn', title: 'ntfy ist nicht eingerichtet: die Benachrichtigung wurde nur hier aufgeführt.' }, 'nicht gesendet')))));
+      : h('span', { class: 'badge badge-warn', title: 'Es war kein Gerät angemeldet: die Benachrichtigung wurde nur hier aufgeführt.' }, 'nicht gesendet')))));
 }
 
 function syncTable(sync) {

@@ -22,6 +22,7 @@ import * as subjects from './views/subjects.js';
 import * as setup from './views/setup.js';
 import { initColors } from './colors.js';
 import { initScheme, isDark, toggleMode } from './scheme.js';
+import { syncPush } from './push.js';
 import { updateHint, watchServerVersion } from './update.js';
 import { createStatus } from './status.js';
 import { setHomeworkReadOnly } from './views/common.js';
@@ -132,6 +133,7 @@ async function boot() {
     if (withMeals) account.features.add('meals');
     showShell();
     watchServerVersion();
+    syncPush();
     if (portalProblem) showPortalProblem(portalProblem);
     updateHint().then((bar) => {
       if (bar) root.querySelector('.topbar')?.after(bar);

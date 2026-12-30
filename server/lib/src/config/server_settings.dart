@@ -16,12 +16,8 @@ abstract final class ServerSettingKeys {
     'TIMETABLE_INTERVAL_MINUTES',
     'MEALS_INTERVAL_MINUTES',
     'ACTIVE_HOURS',
-    'NTFY_URL',
-    'NTFY_TOPIC',
-    'NTFY_TOKEN',
     'NOTIFY',
     'NOTIFY_GRADE_VALUES',
-    'APP_URL',
     'HOST',
     'PORT',
     'SESSION_TTL_DAYS',
@@ -33,7 +29,7 @@ abstract final class ServerSettingKeys {
   };
 
   /// Never sent to the browser (only whether they are set).
-  static const secret = {'NTFY_TOKEN', 'APP_PASSWORD_HASH'};
+  static const secret = {'APP_PASSWORD_HASH'};
 
   /// Take effect only after a restart of the server.
   static const restart = {

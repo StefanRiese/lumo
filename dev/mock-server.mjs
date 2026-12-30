@@ -17,6 +17,7 @@
 // "Neu laden" (POST /api/refresh) simulates a 2.5 s sync: /api/events pushes
 // sync start/end and an update for every data key the UI has loaded.
 
+import { createECDH, createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize, resolve, sep } from 'node:path';
@@ -32,8 +33,8 @@ let passwordSet = !setupRequired;
 const serverValues = {
   SYNC: true, POLL_INTERVAL_MINUTES: 15,
   GRADES_INTERVAL_MINUTES: 120, CALENDAR_INTERVAL_MINUTES: 60, TIMETABLE_INTERVAL_MINUTES: 360,
-  MEALS_INTERVAL_MINUTES: 120, ACTIVE_HOURS: '6-22', NTFY_URL: 'https://ntfy.sh', NTFY_TOPIC: '',
-  NOTIFY: 'substitutions,homework,grades', NOTIFY_GRADE_VALUES: false, APP_URL: '', HOST: '0.0.0.0',
+  MEALS_INTERVAL_MINUTES: 120, ACTIVE_HOURS: '6-22',
+  NOTIFY: 'substitutions,homework,grades', NOTIFY_GRADE_VALUES: false, HOST: '0.0.0.0',
   PORT: 8090, SESSION_TTL_DAYS: 30, COOKIE_SECURE: false, TRUST_PROXY: false, OPEN_BROWSER: false, UPDATE_CHECK: true,
   CASEDA_BALANCE_WARNING: '10,00',
 };
@@ -44,6 +45,13 @@ const SCHOOLS = [
   { id: 5555, name: 'Grundschule Sonnenschein', city: 'Kassel' },
 ];
 const sessions = new Set();
+// Web Push: a valid key, but nothing is sent. One invented device (none with MOCK_NO_PUSH=1).
+const PUSH_KEY = createECDH('prime256v1').generateKeys('base64url', 'uncompressed');
+let pushDevices = process.env.MOCK_NO_PUSH === '1' ? [] : [
+  { id: '0123456789abcdef', name: 'iPhone', accounts: null, session: 'other', created: '2026-11-20T15:00:00.000Z',
+    lastSuccess: '2026-12-01T06:45:00.000Z', lastError: null },
+];
+const describeDevice = ({ session, ...d }, current) => ({ ...d, currentSession: session === current });
 let settings = {
   subjectColors: {}, courseSubjects: {},
   substitutionFilter: { classes: [], showUnassigned: false, hiddenTypes: [], hiddenNotices: [] },
@@ -382,6 +390,7 @@ async function handleApi(req, res, url) {
   }
   if (req.method === 'POST' && path === '/api/auth/logout') {
     sessions.delete(token(req));
+    pushDevices = pushDevices.filter((d) => d.session !== token(req));
     return json(res, 200, { authenticated: false }, { 'set-cookie': 'sph_session=; Path=/; Max-Age=0' });
   }
   if (path === '/api/auth/me') return json(res, 200, { authenticated: sessions.has(token(req)) });
@@ -467,11 +476,40 @@ async function handleApi(req, res, url) {
     child.settings = next;
     return json(res, 200, next);
   }
+  if (path === '/api/push' && req.method === 'GET') {
+    return json(res, 200, { publicKey: PUSH_KEY, devices: pushDevices.map((d) => describeDevice(d, token(req))) });
+  }
+  if (path === '/api/push/subscriptions' && req.method === 'POST') {
+    const b = JSON.parse((await readBody(req)) || '{}');
+    if (!b.endpoint || !b.keys) return error(res, 400, 'bad_request', 'Invalid endpoint');
+    const id = createHash('sha256').update(b.endpoint).digest('hex').slice(0, 16);
+    const old = pushDevices.find((d) => d.id === id);
+    const device = { id, name: b.name || 'Gerät', accounts: b.accounts ?? null, session: token(req),
+      created: old?.created ?? new Date().toISOString(), lastSuccess: null, lastError: null };
+    pushDevices = [...pushDevices.filter((d) => d.id !== id && d.session !== device.session), device];
+    return json(res, 200, describeDevice(device, token(req)));
+  }
+  const pm = /^\/api\/push\/subscriptions\/([0-9a-f]+)(\/test)?$/.exec(path);
+  if (pm) {
+    const device = pushDevices.find((d) => d.id === pm[1]);
+    if (!device) return error(res, 404, 'not_found', 'No such device');
+    if (pm[2] && req.method === 'POST') { // nothing is really sent
+      device.lastSuccess = new Date().toISOString();
+      res.writeHead(204);
+      return res.end();
+    }
+    if (!pm[2] && req.method === 'DELETE') {
+      pushDevices = pushDevices.filter((d) => d !== device);
+      res.writeHead(204);
+      return res.end();
+    }
+  }
   if (path === '/api/notifications' && req.method === 'GET') {
+    if (pushDevices.length === 0) return json(res, 200, { enabled: false });
     const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
     const ahead = (min) => new Date(Date.now() + min * 60e3).toISOString();
     return json(res, 200, {
-      enabled: true, target: 'ntfy.sh, Thema sph-x7…', kinds: ['substitutions', 'homework', 'grades'],
+      enabled: true, target: pushDevices.length === 1 ? '1 Gerät' : `${pushDevices.length} Geräte`, kinds: ['substitutions', 'homework', 'grades'],
       intervalMinutes: 20, gradesIntervalMinutes: 120, activeHours: [6, 22], includeGradeValues: false,
       status: {
         substitutions: { lastRun: ago(7), lastSuccess: ago(7), lastError: null, sent: 3, baseline: true, nextRun: ahead(13) },
@@ -521,7 +559,7 @@ async function handleApi(req, res, url) {
         ],
       })),
       services: [
-        ...(serverValues.NTFY_TOPIC ? [{ key: 'ntfy', name: 'Benachrichtigungen (ntfy)', state: 'ok', failures: 0, detail: 'Erreichbar' }] : []),
+        ...(pushDevices.length ? [{ key: 'webpush', name: 'Benachrichtigungen', state: 'ok', failures: 0, detail: `${pushDevices.length} Gerät(e) angemeldet` }] : []),
         { key: 'updates', name: 'Update-Server (GitHub)', state: 'ok', failures: 0, detail: 'Verbunden', lastSuccess: ago(12) },
       ],
     });
@@ -536,8 +574,8 @@ async function handleApi(req, res, url) {
     return json(res, 202, { refreshing: true });
   }
   if (path === '/api/notifications/log') {
-    // Invented list; with MOCK_NO_NTFY=1 like a server without ntfy ("nicht gesendet").
-    const delivered = process.env.MOCK_NO_NTFY !== '1';
+    // Invented list; with MOCK_NO_PUSH=1 like a server without devices ("nicht gesendet").
+    const delivered = process.env.MOCK_NO_PUSH !== '1';
     const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
     return json(res, 200, { days: 7, data: [
       { time: ago(40), title: 'Neue Vertretung', message: 'Mathe 3. Std.: Vertretung bei Frau Beispiel', delivered },
@@ -678,7 +716,7 @@ async function handleServerSettings(req, res, url) {
   if (req.method === 'GET') {
     return json(res, 200, {
       setupRequired, values: serverValues, desktop: false, canRestart: true,
-      secrets: { NTFY_TOKEN: false, APP_PASSWORD: passwordSet },
+      secrets: { APP_PASSWORD: passwordSet },
       sources: {}, restartRequired: [],
     });
   }
@@ -701,7 +739,6 @@ async function handleServerSettings(req, res, url) {
   }
   const restart = [];
   for (const [k, v] of Object.entries(s)) {
-    if (k === 'NTFY_TOKEN') continue;
     if (['HOST', 'PORT'].includes(k) && String(serverValues[k]) !== String(v)) restart.push(k);
     serverValues[k] = typeof serverValues[k] === 'number' ? Number(v)
       : typeof serverValues[k] === 'boolean' ? v === 'true' : v;

@@ -207,7 +207,7 @@ LXC container.
    `ResponseCache`, `SyncService`, `Poller` and `Api` instance (`AppServer._Account`); their rows
    in `cache`, `seen`, `meta` carry the prefix `@<id>/` (`lib/src/storage/portal_state.dart`). The
    root `Api` routes `/api/accounts/<id>/<endpoint>` to the instance of that account, the paths
-   without account to the first one. Web password, sync schedule, ntfy and update are shared. The
+   without account to the first one. Web password, sync schedule, notifications and update are shared. The
    web UI picks the account in a top bar drop-down (`web/js/accounts.js`, remembered per browser,
    `?konto=<id>` from notification links); `api.js` adds the prefix. The settings page has a tab
    per account with one form for all (login, Caseda, WebUntis). Notifications get the child's
@@ -237,7 +237,7 @@ LXC container.
 ## 9. Open decisions
 
 - [x] Frontend: plain HTML/CSS/JavaScript modules (no framework, no build step)
-- [x] Notification channel: ntfy (substitutions, homework, grades; one recipient)
+- [x] Notification channel: first ntfy, replaced by Web Push (per device, needs HTTPS)
 - [ ] Remote access: VPN/Tailscale vs. reverse proxy (both documented in `deploy/README.md`)
 - [x] Single account or several (siblings) from the start: several, all accounts equal (`AccountStore`)
 

@@ -8,8 +8,8 @@ class LoggedNotification {
   final String title;
   final String message;
 
-  /// Sent to ntfy; false when ntfy is not set up (the notification was only
-  /// recorded).
+  /// Sent to a device; false when no device was registered (the notification
+  /// was only recorded).
   final bool delivered;
 
   const LoggedNotification({
@@ -90,21 +90,25 @@ class NotificationLog {
   }
 }
 
-/// Records every notification that goes through it, then hands it to [inner]
-/// (ntfy). Without [inner] (ntfy not set up) the notification is only
-/// recorded, so it still shows in the list.
+/// Records every notification that goes through it, then hands it to [inner].
+/// While [inner] has no device to send to, the notification is only recorded,
+/// so it still shows in the list.
 class LoggingNotifier implements Notifier {
-  final Notifier? inner;
+  final Notifier inner;
   final NotificationLog log;
 
   LoggingNotifier(this.inner, this.log);
 
   @override
-  String get description => inner?.description ?? 'ntfy ist nicht eingerichtet';
+  String get description => inner.description;
+
+  @override
+  bool get delivers => inner.delivers;
 
   @override
   Future<void> send(AppNotification notification) async {
-    await inner?.send(notification);
-    log.record(notification, delivered: inner != null);
+    final delivers = inner.delivers;
+    if (delivers) await inner.send(notification);
+    log.record(notification, delivered: delivers);
   }
 }

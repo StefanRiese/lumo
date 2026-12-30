@@ -273,7 +273,7 @@ export async function render(ctx) {
       say('ok', accountResult?.otherPerson
         ? 'Gespeichert. Die Daten des neuen Kontos werden jetzt geladen.'
         : extra.appPassword
-          ? 'Gespeichert. Das Passwort wurde geändert, andere Geräte sind abgemeldet.'
+          ? 'Gespeichert. Das Passwort wurde geändert, andere Geräte sind abgemeldet (auch von Benachrichtigungen).'
           : 'Gespeichert.', result?.accountChanged || extra.appPassword ? 6000 : 2500);
     } catch (err) {
       say('error', err);

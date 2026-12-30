@@ -7,7 +7,7 @@ Guidance for Claude Code when working in this repository.
 **Lumo** – „Dein Schulalltag. Einfach organisiert.“: self-hosted client for **Schulportal
 Hessen** (school 6128): a Dart server (portal access via
 [liblanis](https://pub.dev/packages/liblanis), background sync into a SQLite cache, REST API
-with Server-Sent Events, ntfy notifications, setup and settings in the web UI; optional extras:
+with Server-Sent Events, Web Push notifications, setup and settings in the web UI; optional extras:
 school meals from Caseda Schulmenü and WebUntis as a second source for substitutions) plus a
 plain HTML/JS web UI. Deployed as a native binary + systemd service in a Proxmox LXC container, and
 as desktop apps (Windows tray exe, macOS menu bar app). License GPL-3.0 (required by liblanis).
@@ -39,7 +39,8 @@ server/                 Dart package (own pubspec)
                         ServerControl (setup page / server settings), query_filters.dart
                         (URL filters of the list endpoints)
   lib/src/sync/         SyncService (background sync of all data), cache keys + codecs
-  lib/src/notify/       poller (notifications from synced data), change detection, ntfy
+  lib/src/notify/       poller (notifications from synced data), change detection,
+                        web_push.dart (devices, sending) and web_push_crypto.dart (RFC 8291/8292)
   lib/src/caseda/       Caseda Schulmenü (school meals): client, parser, MealsGateway – read-only
   lib/src/untis/        WebUntis (second source for substitutions, REST interface of the web app):
                         client, mapper, merge into the plan (merge.dart) – read-only
@@ -65,6 +66,8 @@ web/                    web UI: index.html, css/app.css, js/ (ES modules, no bui
   js/accounts.js        children: list, selected account (drop-down in the top bar); api.js adds the
                         /api/accounts/<id>/ prefix to per-account paths
   js/colors.js          subject colors + course ↔ timetable-abbreviation matching
+  sw.js                 service worker: shows push messages, nothing else
+  js/push.js            notifications on this device: permission, registration, renewal
   js/status.js          status LEDs in the top bar (connection + health of the services)
   js/update.js          update hint/install, watchServerVersion (reloads the installed app)
 dev/mock-server.mjs     Node mock API with invented data (password "demo"; MOCK_SETUP=1: setup page)
@@ -97,10 +100,10 @@ node dev/mock-server.mjs                            # UI dev without portal, :80
 MOCK_SETUP=1 node dev/mock-server.mjs               # setup page: /einrichtung?token=demo-token
 MOCK_UPDATE=1 node dev/mock-server.mjs              # app update available
 MOCK_ABBREV=1 node dev/mock-server.mjs              # subject abbreviations like the real portal
-MOCK_NO_NTFY=1 node dev/mock-server.mjs             # Entwickler tab: notifications "nicht gesendet" (no ntfy)
+MOCK_NO_PUSH=1 node dev/mock-server.mjs             # no device registered, Entwickler tab: "nicht gesendet"
 MOCK_CHILDREN=1 node dev/mock-server.mjs            # a second account ("Mia") for the account switcher (MOCK_SETUP=1: no account yet)
 curl -X POST localhost:8090/dev/bump-version         # mock "server update" (installed-app reload)
-for f in web/js/*.js web/js/views/*.js dev/*.mjs; do node --check "$f"; done
+for f in web/*.js web/js/*.js web/js/views/*.js dev/*.mjs; do node --check "$f"; done
 shellcheck -s bash deploy/*.sh
 bash deploy/build-release.sh                        # → dist/ (Linux .tar.gz, Windows .exe, macOS build dir)
 ```
@@ -137,8 +140,9 @@ Never commit a generated `build_info.g.dart` (only the placeholder).
   WebUntis is read-only too; `bin/untis.dart --summary` for debugging.
   The same applies to logins with new or test credentials (setup, test login): use the fake
   gateway or the mock server; run real servers in tests with `SYNC=false`.
-- **ntfy:** do not send to the public ntfy.sh server without the user's consent; test with a
-  local fake ntfy server.
+- **Web Push:** do not send to real push services (Google, Apple, Mozilla) without the user's
+  consent; tests use `test/support/fake_push_service.dart`. `web/sw.js` stays without `fetch`
+  handler and cache (decision: no offline mode).
 - **Tests:** add/adjust unit tests for server changes; UI changes are checked against the mock
   server in headless Firefox (Marionette).
 - **Processes:** stop servers by PID (e.g. from `ss -ltnp`), not with `pkill -f <pattern>` —

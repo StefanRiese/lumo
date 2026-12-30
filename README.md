@@ -18,7 +18,7 @@
 Hausaufgaben, Noten, Klausuren, Kalender and school meals – and it rings when something changes. It is not an
 official app of the state of Hesse.
 
-> **Status:** in use. Server with background sync, web UI, push notifications (ntfy), setup and
+> **Status:** in use. Server with background sync, web UI, push notifications, setup and
 > updates in the browser, LXC deployment and desktop apps for Windows and macOS. See
 > [CHANGELOG.md](CHANGELOG.md) and [docs/PLAN.md](docs/PLAN.md).
 
@@ -37,7 +37,7 @@ light or dark mode of the device.
 - **All school data in one place:** Heute, Stundenplan, Vertretungen, Hausaufgaben, Noten,
   Fächer, Kalender – synced in the background, so pages open right away, even while the portal
   is down
-- **Push notifications** (ntfy) about new substitutions, homework and grades
+- **Push notifications** on phone and computer (Web Push, no extra app; needs HTTPS) about new substitutions, homework and grades
 - **Several children** on one server, switched in the top bar; student and parent accounts
 - **Substitution filter** for the own classes
 - Optional: **WebUntis** as a second source for substitutions and **Caseda Schulmenü** for
@@ -104,7 +104,7 @@ invented data). Flags (environment variables) switch scenarios: `MOCK_SETUP=1` t
 (`/einrichtung?token=demo-token`), `MOCK_UPDATE=1` an available update, `MOCK_CHILDREN=1` a
 second child, `MOCK_PARENT=1` a parent account, `MOCK_ABBREV=1` subject abbreviations like the
 real portal, `MOCK_STATUS=bad` a red status LED (default: one yellow), `MOCK_STALE=1` stale data,
-`MOCK_NO_NTFY=1` notifications listed as „nicht gesendet“ (ntfy not set up).
+`MOCK_NO_PUSH=1` no device registered, notifications listed as „nicht gesendet“.
 
 Debugging against the real services prints counts only: `dart run bin/sph.dart …`,
 `bin/caseda.dart --summary`, `bin/untis.dart --summary` (credentials in `server/.env`).

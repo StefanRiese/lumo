@@ -1,6 +1,6 @@
 // Connection and health LEDs in the top bar: the server itself, the services of the
 // shown child (Schulportal, school meals, WebUntis) and the services of the server
-// (ntfy, update check). Green = fine, yellow = limited / retrying, red = down,
+// (notifications, update check). Green = fine, yellow = limited / retrying, red = down,
 // gray = not known. A click opens the details (all children). The data comes from
 // GET /api/status; the server LED is this page's own connection to the server.
 

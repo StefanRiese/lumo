@@ -98,9 +98,9 @@ class Poller {
   final PortalState db;
   final Notifier notifier;
 
-  /// False while ntfy is not set up: the notifications are only recorded
+  /// False while no device is registered: the notifications are only recorded
   /// (see [LoggingNotifier]), nothing is sent.
-  final bool delivers;
+  bool get delivers => notifier.delivers;
   final PollerConfig config;
   final void Function(String message) log;
   final DateTime Function() _now;
@@ -124,7 +124,6 @@ class Poller {
     required this.sync,
     required this.db,
     required this.notifier,
-    this.delivers = true,
     this.config = const PollerConfig(),
     this.substitutionFilter,
     void Function(String message)? log,
@@ -293,7 +292,6 @@ class Poller {
           message:
               '${SyncService.describeError(error)} ($failures Versuche in '
               'Folge). Details: Einstellungen → Entwickler.',
-          tags: const ['warning'],
           priority: 4,
           clickPath: '/einstellungen?tab=entwickler',
         ),

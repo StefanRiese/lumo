@@ -50,8 +50,8 @@ Starting the app a second time opens the web UI instead of a second server.
 - If port 8080 is taken by another program, the app offers to open `config.env`: enter e.g.
   `PORT=8090` and start again. `config.env` is optional and only needed for such cases; values
   set in the web UI take precedence over it.
-- Push notifications (ntfy) work as on the server, see [README.md](README.md#push-notifications-ntfy).
-  They only arrive while the computer and the app are running – for notifications around the
+- Push notifications work in the browser of the same computer (`http://127.0.0.1` counts as
+  secure); other devices need HTTPS, see [README.md](README.md#push-notifications). They only arrive while the computer and the app are running – for notifications around the
   clock use the LXC installation.
 - **Updates** – the app checks GitHub for new versions and shows a notice in the web UI.
   *Einstellungen → Entwickler → Update → „Jetzt aktualisieren“* downloads the new version, checks

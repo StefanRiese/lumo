@@ -93,10 +93,12 @@ void main() {
       expect(log.entries().single.delivered, isTrue);
     });
 
-    test('records without ntfy, delivered = false', () async {
-      final notifier = LoggingNotifier(null, log);
-      expect(notifier.description, contains('nicht eingerichtet'));
+    test('records without a device, delivered = false', () async {
+      final inner = RecordingNotifier()..delivers = false;
+      final notifier = LoggingNotifier(inner, log);
+      expect(notifier.delivers, isFalse);
       await notifier.send(_n);
+      expect(inner.sent, isEmpty);
       expect(log.entries().single.delivered, isFalse);
     });
 
@@ -110,7 +112,7 @@ void main() {
     });
   });
 
-  group('Poller without ntfy', () {
+  group('Poller without a device', () {
     test('notifications are recorded, not delivered', () async {
       final gw = FakeGateway();
       final service = SphService(gw, now: () => clock);
@@ -124,8 +126,7 @@ void main() {
       final poller = Poller(
         sync: sync,
         db: db,
-        delivers: false,
-        notifier: LoggingNotifier(null, log),
+        notifier: LoggingNotifier(RecordingNotifier()..delivers = false, log),
         now: () => clock,
       );
       addTearDown(() async {
@@ -219,8 +220,7 @@ void main() {
       final poller = Poller(
         sync: sync,
         db: db,
-        delivers: false,
-        notifier: LoggingNotifier(null, log),
+        notifier: LoggingNotifier(RecordingNotifier()..delivers = false, log),
       );
       final h = handler(poller: poller);
       final cookie = await login(h);

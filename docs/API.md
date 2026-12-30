@@ -283,7 +283,7 @@ they are added over the API or in *Einstellungen* (tab *+ Kind*), and the first 
 on the setup page. Their ids are 6 random letters and digits (an account taken over from versions
 before 0.19 has the id `main`). Every account has its own portal session, cache, sync, user
 settings, notification status and – optionally – Caseda and WebUntis login. The web password, the
-sync schedule, ntfy and the other server settings are shared.
+sync schedule, notification devices and the other server settings are shared.
 
 **Per-account endpoints.** The endpoints `account`, `timetable`, `substitutions`, `calendar`,
 `courses`, `homework`, `grades`, `meals`, `settings`, `refresh`, `sync`, `events` and
@@ -444,19 +444,19 @@ data: {"running":false}
 
 ## Notifications
 
-Push notifications via [ntfy](https://ntfy.sh) about new substitutions, homework and grades, and
+Push notifications (Web Push) about new substitutions, homework and grades, and
 about a sync that keeps failing (`NOTIFY=…,errors`). They are configured in the
 [account](#accounts-children).
 
 ### `GET /api/notifications`
 
-Without ntfy: `200 {"enabled": false}` (changes are still recorded, see
+Without a registered device: `200 {"enabled": false}` (changes are still recorded, see
 [the log](#get-apinotificationslog)). Otherwise:
 
 ```json
 {
   "enabled": true,
-  "target": "ntfy.sh, Thema sph-x7…",
+  "target": "2 Geräte",
   "kinds": ["substitutions", "homework", "grades", "errors"],
   "sync": true,
   "intervalMinutes": 15,
@@ -496,22 +496,70 @@ The notifications of the last 7 days of the account, newest first (the web UI sh
 }
 ```
 
-`delivered: false` means ntfy is not set up: the notification was triggered and only recorded
+`delivered: false` means no device was registered for it: the notification was triggered and only recorded
 here, nothing was sent (the first run per kind only records the current state, so a new setup
-does not list old items). With ntfy set up, only notifications that ntfy accepted are listed, not
+does not list old items). With a device, only notifications that at least one push service accepted are listed, not
 failed attempts (they are retried). The list also covers test messages and „Abgleich
 fehlgeschlagen“. Switching all notifications off (`NOTIFY` empty) stops new entries; the list
 stays readable.
 
 ### `POST /api/notifications/test`
 
-Sends a test message. → `204`, or `502 notify_failed` (ntfy not reachable / rejected),
+Sends a test message to all devices of the account. → `204`, or `502 notify_failed` (no device
+could be reached),
 `409 notifications_disabled`.
 
 ### `POST /api/notifications/check`
 
 Syncs substitutions, homework and grades now and sends new items. Waits until done
 (course pages: one portal request per course). → `200 {"sent": 2}`
+
+## Notification devices (Web Push)
+
+Server-wide (not per account). Each browser registers itself; a login is needed for all of them.
+
+### `GET /api/push`
+
+```json
+{
+  "publicKey": "BOr3…",
+  "devices": [
+    {"id": "6f1c0a9be2d47c35", "name": "iPhone", "accounts": ["k3x9ab"], "created": "…Z",
+     "lastSuccess": "…Z", "lastError": null, "currentSession": true}
+  ]
+}
+```
+
+`publicKey` is the `applicationServerKey` for `pushManager.subscribe()`. `id` is the start (16 hex
+digits) of the SHA-256 of the subscription's endpoint, so a browser can find itself; endpoint and
+keys are never returned. `accounts`: ids of the children the device is notified about, `null` =
+all, also those added later. `currentSession`: registered with the login of this request.
+
+### `POST /api/push/subscriptions`
+
+Registers a browser or changes its registration (same endpoint). A login has one device: another
+endpoint replaces the old one.
+
+```json
+{
+  "endpoint": "https://…", "keys": {"p256dh": "…", "auth": "…"},
+  "name": "iPhone", "accounts": null
+}
+```
+
+→ `200` with the device as above; `400 bad_request` for an invalid endpoint (only public `https`
+hosts), invalid keys, unknown accounts or more than 20 devices.
+
+The push message is JSON: `{"title": "…", "message": "…", "path": "/hausaufgaben?konto=k3x9ab"}`.
+
+### `DELETE /api/push/subscriptions/{id}`
+
+Removes a device. → `204`, `404 not_found`. Devices also disappear on logout, after a new web UI
+password (except the one that set it) and when their push service no longer knows them.
+
+### `POST /api/push/subscriptions/{id}/test`
+
+Test message to this device. → `204`, `404 not_found`, `502 notify_failed`.
 
 ## Setup and server settings
 
@@ -543,11 +591,8 @@ login answer `503 setup_required`.
     "TIMETABLE_INTERVAL_MINUTES": 360,
     "MEALS_INTERVAL_MINUTES": 120,
     "ACTIVE_HOURS": "6-22",
-    "NTFY_URL": "https://ntfy.sh",
-    "NTFY_TOPIC": "sph-k3x…",
     "NOTIFY": "substitutions,homework,grades,errors",
     "NOTIFY_GRADE_VALUES": false,
-    "APP_URL": "",
     "HOST": "0.0.0.0",
     "PORT": 8080,
     "SESSION_TTL_DAYS": 30,
@@ -557,8 +602,8 @@ login answer `503 setup_required`.
     "UPDATE_CHECK": true,
     "CASEDA_BALANCE_WARNING": "10,00"
   },
-  "secrets": {"NTFY_TOKEN": false, "APP_PASSWORD": true},
-  "sources": {"NTFY_TOPIC": "web", "PORT": "config", "SYNC": "default", …},
+  "secrets": {"APP_PASSWORD": true},
+  "sources": {"NOTIFY": "web", "PORT": "config", "SYNC": "default", …},
   "restartRequired": [],
   "desktop": false,
   "canRestart": true
@@ -568,7 +613,7 @@ login answer `503 setup_required`.
 | Field | |
 |---|---|
 | `values` | current values (secrets are never sent) |
-| `secrets` | whether the Schulportal password, ntfy token and web UI password are set |
+| `secrets` | whether the web UI password is set |
 | `sources` | where a value comes from: `web` (set in the web UI), `config` (config.env / environment), `default` |
 | `restartRequired` | changed settings that only apply after a restart of the server |
 | `desktop` | the server runs as Windows / macOS desktop app |
@@ -587,7 +632,7 @@ PUT /api/server-settings
 Content-Type: application/json
 
 {
-  "settings": {"NTFY_TOPIC": "sph-k3x9q2", "NOTIFY": "homework,grades"},
+  "settings": {"NOTIFY": "homework,grades"},
   "appPassword": "neues-passwort",
   "currentPassword": "altes-passwort"
 }
@@ -599,7 +644,7 @@ Content-Type: application/json
 
 | Field | |
 |---|---|
-| `settings` | config keys → values: `SYNC`, `POLL_INTERVAL_MINUTES`, `GRADES_INTERVAL_MINUTES`, `CALENDAR_INTERVAL_MINUTES`, `TIMETABLE_INTERVAL_MINUTES`, `MEALS_INTERVAL_MINUTES`, `ACTIVE_HOURS`, `NTFY_URL`, `NTFY_TOPIC`, `NTFY_TOKEN`, `NOTIFY`, `NOTIFY_GRADE_VALUES`, `APP_URL`, `HOST`, `PORT`, `SESSION_TTL_DAYS`, `COOKIE_SECURE`, `TRUST_PROXY`, `OPEN_BROWSER`, `UPDATE_CHECK`, `CASEDA_BALANCE_WARNING` |
+| `settings` | config keys → values: `SYNC`, `POLL_INTERVAL_MINUTES`, `GRADES_INTERVAL_MINUTES`, `CALENDAR_INTERVAL_MINUTES`, `TIMETABLE_INTERVAL_MINUTES`, `MEALS_INTERVAL_MINUTES`, `ACTIVE_HOURS`, `NOTIFY`, `NOTIFY_GRADE_VALUES`, `HOST`, `PORT`, `SESSION_TTL_DAYS`, `COOKIE_SECURE`, `TRUST_PROXY`, `OPEN_BROWSER`, `UPDATE_CHECK`, `CASEDA_BALANCE_WARNING` |
 | `appPassword` | new web UI password (at least 8 characters); stored as hash |
 | `currentPassword` | required with `appPassword`, except during the setup |
 
@@ -609,7 +654,8 @@ Behaviour:
   `400 invalid_settings` with `problems` (list of messages).
 - Changes apply right away, except `HOST`, `PORT`, `SESSION_TTL_DAYS`, `COOKIE_SECURE` and
   `TRUST_PROXY` (listed in `restartRequired`).
-- A new web UI password logs out all other sessions.
+- A new web UI password logs out all other sessions and removes their devices from the
+  notifications.
 - Completing the setup (an account and the web UI password set) ends setup mode, invalidates
   the token and logs in: the response sets the session cookie.
 
@@ -643,7 +689,7 @@ Connection and health of the services, for the LEDs in the web UI. Needs a login
     ]}
   ],
   "services": [
-    {"key": "ntfy", "name": "Benachrichtigungen (ntfy)", "state": "ok", "detail": "Erreichbar", "lastSuccess": null, "failures": 0},
+    {"key": "webpush", "name": "Benachrichtigungen", "state": "ok", "detail": "2 Geräte angemeldet", "lastSuccess": "…", "failures": 0},
     {"key": "updates", "name": "Update-Server (GitHub)", "state": "ok", "detail": "Verbunden", "lastSuccess": "…", "failures": 0}
   ]
 }
@@ -653,13 +699,13 @@ Connection and health of the services, for the LEDs in the web UI. Needs a login
 |---|---|
 | `ok` | reachable and up to date |
 | `warn` | limited: a failed attempt that is retried, or data older than three sync intervals (at least 12 hours) |
-| `error` | does not work: login rejected, or three failed attempts in a row; ntfy not reachable or a notification could not be delivered |
+| `error` | does not work: login rejected, or three failed attempts in a row; the last notification reached no device |
 | `unknown` | not known yet (not asked so far) or the background sync is switched off |
 
 Per child: `schulportal` (the worst of the sync tasks account, timetable, substitutions, homework,
-calendar and lessons), `caseda` and `untis` (only if set up). For the server: `ntfy` (only with
-notifications; the server's `/v1/health` is asked at most once a minute, nothing is sent) and
-`updates` (only with the update check on). `detail` is a German one-liner for the user. The
+calendar and lessons), `caseda` and `untis` (only if set up). For the server: `webpush` (only with a
+registered device; the result of the last delivery to each device, `warn` when only some failed)
+and `updates` (only with the update check on). `detail` is a German one-liner for the user. The
 web UI adds its own LED for the connection to the server.
 
 ## Restart
@@ -960,7 +1006,7 @@ Errors have a status code and a JSON body:
 | 404 | `not_found` | unknown path or course |
 | 404 | `feature_disabled` | portal area not enabled for the account |
 | 404 | `unknown_account` | no account with that id (`/api/accounts/{id}/…`) |
-| 409 | `notifications_disabled` | ntfy is not set up |
+| 409 | `notifications_disabled` | no device is registered |
 | 409 | `no_update` | no update can be installed |
 | 409 | `restart_unsupported` | the server cannot restart itself here |
 | 400 | `meals_login_failed` | the Caseda login of an account does not work |
@@ -971,7 +1017,7 @@ Errors have a status code and a JSON body:
 | 415 | `unsupported_media_type` | body without `Content-Type: application/json` |
 | 429 | `too_many_attempts` | too many failed logins / test logins; `Retry-After` header |
 | 502 | `sph_bad_response` | unexpected answer from the portal |
-| 502 | `notify_failed` | ntfy rejected or not reachable |
+| 502 | `notify_failed` | no device could be reached |
 | 503 | `sph_unavailable` | portal not reachable (no cached data available) |
 | 503 | `sph_auth_failed` | the server's Schulportal login failed; `retryAfter`: earliest new try (the server waits 10 minutes, so the account is not locked) |
 | 503 | `setup_required` | the server is not set up yet |

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:lumo_server/lumo_server.dart';
 import 'package:test/test.dart';
 
@@ -179,41 +181,35 @@ void main() {
     });
   });
 
-  group('ntfy', () {
-    const ok = PollStatus(lastRun: null);
+  group('notifications', () {
+    PushDevice device(String name, {String? error}) => PushDevice(
+      id: name,
+      name: name,
+      endpoint: Uri.parse('https://push.example.com/$name'),
+      p256dh: Uint8List(65),
+      auth: Uint8List(16),
+      accounts: null,
+      session: 's',
+      created: now,
+      lastSuccess: now,
+      lastError: error,
+    );
 
-    test('off: not shown', () {
-      expect(
-        healthOfNtfy(configured: false, reachable: null, statuses: []),
-        isNull,
-      );
+    test('no device: not shown', () {
+      expect(healthOfWebPush([]), isNull);
     });
 
-    test('reachable: green; not reachable: red; not asked yet: gray', () {
+    test('green; yellow when some fail; red when all fail', () {
+      final ok = healthOfWebPush([device('a')])!;
+      expect((ok.key, ok.state), ('webpush', HealthState.ok));
+      expect(ok.lastSuccess, now);
+      final some = healthOfWebPush([device('a'), device('b', error: '503')])!;
+      expect(some.state, HealthState.warn);
+      expect(some.detail, allOf(contains('b'), contains('503')));
       expect(
-        healthOfNtfy(configured: true, reachable: true, statuses: [ok])!.state,
-        HealthState.ok,
-      );
-      expect(
-        healthOfNtfy(configured: true, reachable: false, statuses: [ok])!.state,
+        healthOfWebPush([device('b', error: '503')])!.state,
         HealthState.error,
       );
-      expect(
-        healthOfNtfy(configured: true, reachable: null, statuses: [ok])!.state,
-        HealthState.unknown,
-      );
-    });
-
-    test('a failed delivery is red although the server answers', () {
-      final h = healthOfNtfy(
-        configured: true,
-        reachable: true,
-        statuses: const [
-          PollStatus(lastError: 'Senden fehlgeschlagen: ntfy answered 403'),
-        ],
-      )!;
-      expect(h.state, HealthState.error);
-      expect(h.detail, contains('403'));
     });
   });
 

@@ -6,6 +6,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import 'support/fake_gateway.dart';
+import 'support/fake_push_service.dart';
 
 void main() {
   late Directory dir;
@@ -485,35 +486,45 @@ void main() {
     },
   );
 
-  test('server settings changes reach the further accounts', () async {
+  test('server settings and devices reach the further accounts', () async {
     await start();
     final cookie = await login();
     final id = await addAnna(cookie);
-    expect(
-      (await call(
-        'GET',
-        '/api/accounts/$id/notifications',
-        cookie: cookie,
-      )).body['enabled'],
-      isFalse,
+    Future<Map<String, dynamic>> notifications() async => (await call(
+      'GET',
+      '/api/accounts/$id/notifications',
+      cookie: cookie,
+    )).body;
+    expect((await notifications())['enabled'], isFalse);
+    final device = await call(
+      'POST',
+      '/api/push/subscriptions',
+      cookie: cookie,
+      json: {
+        // Never contacted here: nothing is sent.
+        'endpoint': 'https://push.example.com/abc',
+        'keys': FakeBrowser().keys,
+        'accounts': [id],
+      },
     );
+    expect(device.status, 200, reason: '${device.body}');
     final r = await call(
       'PUT',
       '/api/server-settings',
       cookie: cookie,
       json: {
-        'settings': {'NTFY_TOPIC': 'lumo-test-123'},
+        'settings': {'NOTIFY': 'homework'},
       },
     );
     expect(r.status, 200, reason: '${r.body}');
-    expect(
-      (await call(
-        'GET',
-        '/api/accounts/$id/notifications',
-        cookie: cookie,
-      )).body['enabled'],
-      isTrue,
-    );
+    final n = await notifications();
+    expect(n['enabled'], isTrue);
+    expect(n['kinds'], ['homework']);
+
+    // The device only followed the removed child.
+    await call('DELETE', '/api/accounts/$id', cookie: cookie);
+    final push = await call('GET', '/api/push', cookie: cookie);
+    expect(push.body['devices'], isEmpty);
   });
 
   test('LabeledNotifier names the child once there are several', () async {
@@ -563,6 +574,9 @@ class _Recording implements Notifier {
 
   @override
   String get description => 'test';
+
+  @override
+  bool get delivers => true;
 
   @override
   Future<void> send(AppNotification notification) async =>

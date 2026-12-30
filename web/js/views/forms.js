@@ -70,9 +70,6 @@ const PROBLEMS = [
   [/TIMETABLE_INTERVAL_MINUTES/, 'Stundenplan und Konto: höchstens alle 60 Minuten.'],
   [/MEALS_INTERVAL_MINUTES/, 'Schulessen: höchstens alle 30 Minuten.'],
   [/ACTIVE_HOURS/, 'Uhrzeiten bitte als Stunden von 0 bis 24 angeben (z. B. 6 bis 22).'],
-  [/NTFY_URL/, 'Die Adresse des ntfy-Servers muss mit http:// oder https:// beginnen.'],
-  [/NTFY_TOPIC/, 'Das Thema darf nur Buchstaben, Ziffern, „-“ und „_“ enthalten (höchstens 64 Zeichen).'],
-  [/APP_URL/, 'Die Adresse der Web-Oberfläche muss mit http:// oder https:// beginnen.'],
   [/PORT/, 'Der Port muss zwischen 1 und 65535 liegen.'],
   [/SESSION_TTL_DAYS/, 'Die Anmeldedauer muss mindestens 1 Tag sein.'],
   [/NOTIFY: unknown/, 'Unbekannte Art von Benachrichtigung.'],
@@ -173,10 +170,4 @@ export function schoolPicker({ value, headers = {}, onChange = () => {} }) {
       return selected;
     },
   };
-}
-
-/** Random ntfy topic that is hard to guess. */
-export function randomTopic() {
-  const bytes = crypto.getRandomValues(new Uint8Array(12));
-  return `sph-${Array.from(bytes, (b) => b.toString(36).padStart(2, '0')).join('').slice(0, 20)}`;
 }

@@ -38,10 +38,10 @@ jobs:
         with:
           node-version: 24
       - name: JavaScript syntax
-        run: for f in web/js/*.js web/js/views/*.js dev/*.mjs; do node --check "$f"; done
+        run: for f in web/*.js web/js/*.js web/js/views/*.js dev/*.mjs; do node --check "$f"; done
       - name: No unsafe HTML sinks
         run: |
-          if grep -rnE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write' web/js --include=*.js | grep -v '^web/js/dom.js:1:'; then
+          if grep -rnE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write' web/js web/sw.js --include=*.js | grep -v '^web/js/dom.js:1:'; then
             echo "::error::Do not insert HTML strings into the DOM (see web/README.md)"
             exit 1
           fi

@@ -219,7 +219,7 @@ export function addChildGroup({ defaultSchool }) {
     }
   });
   return group('kinder', 'Kind hinzufügen',
-    'Jedes Kind hat eigene Zugangsdaten, eigene Daten, Filter und Farben. Oben in der Leiste wird zwischen den Kindern gewechselt. Benachrichtigungen kommen im selben ntfy-Thema mit dem Namen davor.',
+    'Jedes Kind hat eigene Zugangsdaten, eigene Daten, Filter und Farben. Oben in der Leiste wird zwischen den Kindern gewechselt. Benachrichtigungen kommen mit dem Namen davor.',
     form.el,
     h('div', { class: 'button-row' }, add),
     msg.el);

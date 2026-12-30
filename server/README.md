@@ -152,8 +152,8 @@ time with short pauses:
 
 `lib/src/health/health.dart` turns what the server already knows into LED states: the sync status of
 the tasks of each account (`healthOfTasks`: failed attempts in a row, rejected login, data older than
-three intervals), the delivery state of the notifications plus a check of the ntfy server
-(`probeNtfy`, `/v1/health`, at most once a minute) and the result of the update check.
+three intervals), the delivery state of the notifications (last delivery to each device)
+and the result of the update check.
 `AppServer.healthStatus()` collects it for `GET /api/status`; the web UI polls it every 30 s and
 adds its own LED for the connection to the server.
 
@@ -175,7 +175,7 @@ All accounts (children) are in the database (`AccountStore`, `lib/src/config/acc
 Schulportal login, name and – optionally – Caseda and WebUntis. The first one answers the API
 paths without account; every account has its own `SphService`, `ResponseCache`, `SyncService`,
 `Poller` and `Api` instance (`AppServer._Account`); their rows in `cache`, `seen` and `meta` carry
-the prefix `@<id>/` (`lib/src/storage/portal_state.dart`). Web password, sync schedule, ntfy and
+the prefix `@<id>/` (`lib/src/storage/portal_state.dart`). Web password, sync schedule, notifications and
 update are shared settings.
 
 **Update from before 0.19.** There the one account was configured by `SPH_*`, `CASEDA_*`,
@@ -298,20 +298,26 @@ it); unknown non-API paths return `index.html`.
 
 ## Notifications
 
-With `NTFY_TOPIC` set, `Poller` checks the data of every sync of substitutions, homework and
-grades for new items and sends them to ntfy.
+`Poller` checks the data of every sync of substitutions, homework and
+grades for new items and sends them to the registered devices with Web
+Push; without a device they are only recorded.
 
 ```
 lib/src/storage/app_database.dart   SQLite: seen items, status, web sessions (hashed), cache
 lib/src/notify/change_detector.dart fingerprints + German notification texts (pure functions)
 lib/src/notify/poller.dart          baseline on first run, retry on send failure
-lib/src/notify/notifier.dart        ntfy JSON publisher
+lib/src/notify/notifier.dart        notification, name of the child in front of the title
+lib/src/notify/web_push.dart        devices, delivery, retries (stored as JSON in `meta`)
+lib/src/notify/web_push_crypto.dart encryption (RFC 8291) and VAPID (RFC 8292) with pointycastle
 ```
 
 - first run per kind records a baseline without notifications
-- an item is marked as seen only after its notification was sent
+- an item is marked as seen only after its notification was sent: at least one device got it;
+  the others are tried again in memory for about an hour
+- the VAPID key is created once; the devices are bound to it (a lost database means registering
+  them again)
 - more than 8 new items at once → ONE notification with all of them (grouped by day or
-  course; a very long text is cut at about 3.5 KB with „… und n weitere“, ntfy refuses more than 4 KB)
+  course; a very long text is cut at about 3.5 KB with „… und n weitere“, push services refuse more than 4 KB)
 - entries added from WebUntis are notified like the others
 
 ## Native build

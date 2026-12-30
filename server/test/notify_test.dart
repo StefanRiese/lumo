@@ -16,6 +16,9 @@ class RecordingNotifier implements Notifier {
   String get description => 'test';
 
   @override
+  bool delivers = true;
+
+  @override
   Future<void> send(AppNotification n) async {
     if (failNext > 0) {
       failNext--;
@@ -116,7 +119,6 @@ void main() {
         n.message,
         '3–4. Std. Mathe: Vertretung · Raum A1\n6. Std. Mathe: Entfall',
       );
-      expect(n.tags, ['x']);
       expect(n.priority, 4);
       expect(n.clickPath, '/vertretungen');
     });
@@ -322,7 +324,6 @@ void main() {
           '5. Std. Mathe: Vertretung · Raum R5\n\nmorgen (Di, 10.11.):\n1. Std. Mathe: Entfall',
         ),
       );
-      expect(n.tags, ['x']);
       expect(n.priority, 4);
       expect(n.message, isNot(contains('Details in der App')));
     });
@@ -340,7 +341,7 @@ void main() {
       );
     });
 
-    test('a combined message stays below the ntfy size limit', () {
+    test('a combined message stays below the size limit of push services', () {
       final items = [
         for (var i = 0; i < 20; i++)
           Homework(
@@ -859,96 +860,13 @@ void main() {
     });
   });
 
-  group('NtfyNotifier', () {
-    late HttpServer server;
-    late List<(Map<String, Object?>, String?)> received;
-    var status = 200;
-
-    setUp(() async {
-      received = [];
-      status = 200;
-      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      server.listen((req) async {
-        final body = jsonDecode(await utf8.decodeStream(req));
-        expect(req.headers.contentLength, greaterThan(0));
-        received.add((
-          body as Map<String, Object?>,
-          req.headers.value('authorization'),
-        ));
-        req.response.statusCode = status;
-        req.response.write('{"id":"x"}');
-        await req.response.close();
-      });
-    });
-
-    tearDown(() => server.close(force: true));
-
-    NtfyNotifier notifier({String? token, Uri? appUrl}) => NtfyNotifier(
-      server: Uri.parse('http://127.0.0.1:${server.port}'),
-      topic: 'sph-test',
-      token: token,
-      appUrl: appUrl,
-    );
-
-    test('publishes JSON with UTF-8, click link and token', () async {
-      await notifier(
-        token: 'tk_secret',
-        appUrl: Uri.parse('https://schule.example/app/'),
-      ).send(
-        const AppNotification(
-          title: 'Hausaufgabe Französisch',
-          message: 'Übung – S. 12',
-          tags: ['books'],
-          priority: 4,
-          clickPath: '/kurse/7',
-        ),
-      );
-      final (body, auth) = received.single;
-      expect(body, {
-        'topic': 'sph-test',
-        'title': 'Hausaufgabe Französisch',
-        'message': 'Übung – S. 12',
-        'tags': ['books'],
-        'priority': 4,
-        'click': 'https://schule.example/app/kurse/7',
-      });
-      expect(auth, 'Bearer tk_secret');
-    });
-
-    test('HTTP errors and unreachable server → NotifyException', () async {
-      status = 403;
-      await expectLater(
-        notifier().send(const AppNotification(title: 't', message: 'm')),
-        throwsA(
-          isA<NotifyException>().having((e) => e.message, 'm', contains('403')),
-        ),
-      );
-      final dead = NtfyNotifier(
-        server: Uri.parse('http://127.0.0.1:1'),
-        topic: 'x',
-      );
-      await expectLater(
-        dead.send(const AppNotification(title: 't', message: 'm')),
-        throwsA(isA<NotifyException>()),
-      );
-    });
-
-    test('description hides most of the topic', () {
-      expect(
-        notifier(token: 't').description,
-        '127.0.0.1, Thema sph-te… (mit Token)',
-      );
-    });
-  });
-
   group('AppConfig notifications', () {
     final base = {
       'APP_PASSWORD_HASH': PasswordHasher.hash('geheim123', iterations: 10),
     };
 
-    test('disabled without topic; defaults', () {
+    test('defaults', () {
       final c = AppConfig.fromEnv(base);
-      expect(c.ntfy, isNull);
       expect(c.dataDir, '.');
       expect(c.poller.kinds, WatchKind.values.toSet());
       expect(c.sync.enabled, isTrue);
@@ -957,13 +875,12 @@ void main() {
       expect(c.poller.includeGradeValues, isFalse);
     });
 
-    test('parses ntfy and polling settings', () {
+    test('parses polling settings; old ntfy settings are ignored', () {
       final c = AppConfig.fromEnv({
         ...base,
-        'NTFY_TOPIC': 'sph-abc_123',
-        'NTFY_URL': 'https://ntfy.example.org',
-        'NTFY_TOKEN': 'tk',
-        'APP_URL': 'https://schule.example/app',
+        'NTFY_TOPIC': 'not a valid topic',
+        'NTFY_URL': 'ntfy',
+        'APP_URL': 'x',
         'NOTIFY': 'homework, grades',
         'POLL_INTERVAL_MINUTES': '15',
         'GRADES_INTERVAL_MINUTES': '60',
@@ -972,9 +889,6 @@ void main() {
         'DATA_DIR': '/var/lib/x',
         'SYNC': 'false',
       });
-      expect(c.ntfy!.server.host, 'ntfy.example.org');
-      expect(c.ntfy!.topic, 'sph-abc_123');
-      expect(c.appUrl.toString(), 'https://schule.example/app/');
       expect(c.poller.kinds, {WatchKind.homework, WatchKind.grades});
       expect(c.sync.enabled, isFalse);
       expect(c.sync.interval, const Duration(minutes: 15));
@@ -1058,14 +972,12 @@ void main() {
       expect(
         () => AppConfig.fromEnv({
           ...base,
-          'NTFY_TOPIC': 'has space',
           'POLL_INTERVAL_MINUTES': '1',
           'ACTIVE_HOURS': '22',
           'NOTIFY': 'grades,news',
         }),
         throwsA(
           isA<ConfigException>().having((e) => e.problems, 'problems', [
-            contains('NTFY_TOPIC'),
             contains('POLL_INTERVAL_MINUTES'),
             contains('ACTIVE_HOURS'),
             contains('news'),
@@ -1150,7 +1062,7 @@ void main() {
       final (h, c) = await loggedIn(poller);
       var r = await call(h, 'POST', '/api/notifications/test', c);
       expect(r.statusCode, 204);
-      expect(notifier.sent.single.title, 'Schulportal: Test');
+      expect(notifier.sent.single.title, 'Lumo: Test');
 
       r = await call(h, 'POST', '/api/notifications/check', c);
       expect(jsonDecode(await r.readAsString()), {'sent': 0});

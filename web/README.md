@@ -35,7 +35,7 @@ Pages: `/` (Heute), `/stundenplan` (week table; compact on phones), `/vertretung
 `/faecher` (all courses as cards → `/kurse/{id}`), `/kurse/{id}`,
 `/kalender`, `/schulessen` (only with Caseda), `/einstellungen` (gear icon; tabs, see „Settings page“;
 `/einstellungen/server` redirects there),
-`/benachrichtigungen` (ntfy status, test message, check now), and `/einrichtung` (setup page,
+`/benachrichtigungen` (status, test message, check now), and `/einrichtung` (setup page,
 shown instead of the login while the server is not set up; the token from the setup link is
 kept in `sessionStorage` and removed from the address bar).
 
