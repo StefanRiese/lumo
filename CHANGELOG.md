@@ -24,6 +24,7 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ### Security
 - A stored WebUntis or Caseda password is only used for the address and user it was saved for.
+- Login limit: attempts sent at the same time are all counted.
 
 ## [0.32.0] – 2026-12-30
 

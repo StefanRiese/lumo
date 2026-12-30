@@ -178,6 +178,20 @@ void main() {
       expect(int.parse(r.headers['retry-after']!), greaterThan(0));
     });
 
+    test('attempts sent at the same time are all counted', () async {
+      api = build(limiter: LoginRateLimiter(maxFailures: 2, now: () => now));
+      handler = api.handler;
+      final codes = [
+        for (final r in await Future.wait([
+          for (var i = 0; i < 6; i++)
+            send('POST', '/api/auth/login', json: {'password': 'x$i'}),
+        ]))
+          r.statusCode,
+      ];
+      expect(codes.where((c) => c == 401), hasLength(2));
+      expect(codes.where((c) => c == 429), hasLength(4));
+    });
+
     test('me renews the cookie of a valid session only', () async {
       final cookie = await login();
       var r = await send('GET', '/api/auth/me', cookie: cookie);

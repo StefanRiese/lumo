@@ -567,8 +567,9 @@ class Api {
       return _error(415, 'unsupported_media_type', 'Use application/json');
     }
     final client = _clientId(request);
-    final wait = limiter.retryAfter(client);
-    if (wait != null) {
+    Response? blocked() {
+      final wait = limiter.retryAfter(client);
+      if (wait == null) return null;
       log?.call(
         'login blocked: too many failed attempts from $client '
         '(${wait.inSeconds + 1} s left)',
@@ -580,6 +581,8 @@ class Api {
         headers: {'retry-after': '${wait.inSeconds + 1}'},
       );
     }
+
+    if (blocked() case final response?) return response;
 
     final String? password;
     try {
@@ -593,10 +596,12 @@ class Api {
       return _error(400, 'bad_request', 'Expected {"password": "..."}');
     }
 
-    final hash = passwordHash;
-    final ok = await Isolate.run(() => PasswordHasher.verify(password!, hash));
+    // Counts as failed until it is verified: attempts sent at the same time
+    // must not all pass the check above. A successful login resets the count.
+    if (blocked() case final response?) return response;
+    limiter.recordFailure(client);
+    final ok = await _verifyPassword(password, passwordHash);
     if (!ok) {
-      limiter.recordFailure(client);
       log?.call('login failed: wrong password from $client');
       return _error(401, 'invalid_password', 'Wrong password');
     }
@@ -608,6 +613,11 @@ class Api {
       headers: {'set-cookie': _cookie(token, sessions.ttl)},
     );
   }
+
+  /// In an own function: the closure is sent to the isolate with everything
+  /// around it, and requests cannot be sent.
+  static Future<bool> _verifyPassword(String password, String hash) =>
+      Isolate.run(() => PasswordHasher.verify(password, hash));
 
   Response _logout(Request request) {
     final token = _sessionToken(request);
