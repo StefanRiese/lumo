@@ -12,6 +12,11 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
   children it is notified about; the settings list all devices with test and remove. Messages are
   encrypted for the device. Needs HTTPS (except on the computer the server runs on); on iPhone and
   iPad Lumo must be installed on the home screen (iOS 16.4 or newer). See `deploy/README.md`.
+- `install.sh --https` sets up HTTPS on the server: nginx with a certificate from an own CA
+  (limited to this server, renewed automatically) and a page `http://<name>/` that explains how each
+  device trusts it. The HTTP port stays open, e.g. for Home Assistant; `--https-off` removes it.
+- The login limit counts the real clients behind a proxy on the same machine, also without
+  „Hinter einem Reverse-Proxy“.
 - API: `GET /api/push`, `POST /api/push/subscriptions`, `DELETE /api/push/subscriptions/{id}`,
   `POST /api/push/subscriptions/{id}/test`; `GET /api/status` has the service `webpush`.
 

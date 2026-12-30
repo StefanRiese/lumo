@@ -281,7 +281,7 @@ export function colorsGroup({ form }) {
 // --- Benachrichtigungen (Web Push) ---------------------------------------------------------
 
 const PUSH_PROBLEMS = {
-  insecure: 'Benachrichtigungen gehen nur über eine sichere Verbindung (https://). Diese Seite ist über http:// geöffnet. Lumo muss dafür über HTTPS erreichbar sein, zum Beispiel mit einem Reverse-Proxy oder Tailscale.',
+  insecure: 'Benachrichtigungen gehen nur über eine sichere Verbindung (https://). Diese Seite ist über http:// geöffnet. Lumo muss dafür über HTTPS erreichbar sein, auf dem Server zum Beispiel mit „install.sh --https“.',
   homescreen: 'Auf iPhone und iPad gehen Benachrichtigungen nur in der installierten App (ab iOS 16.4): in Safari auf „Teilen“ und dann „Zum Home-Bildschirm“ tippen, Lumo dort öffnen und hier einschalten.',
   denied: 'Benachrichtigungen sind für diese Seite im Browser blockiert. Bitte in den Einstellungen des Browsers oder Geräts erlauben.',
   unsupported: 'Dieser Browser unterstützt keine Push-Benachrichtigungen.',

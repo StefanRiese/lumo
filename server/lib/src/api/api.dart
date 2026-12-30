@@ -661,6 +661,13 @@ class Api {
     }
     final info = request.context['shelf.io.connection_info'];
     if (info is HttpConnectionInfo) {
+      // A proxy on this machine (install.sh --https): the address it added
+      // last is the client. Nobody else can connect from here.
+      final forwarded = request.headers['x-forwarded-for'];
+      if (info.remoteAddress.isLoopback && forwarded != null) {
+        final last = forwarded.split(',').last.trim();
+        if (last.isNotEmpty) return last;
+      }
       // IPv4 clients of the dual-stack socket appear as ::ffff:a.b.c.d.
       final a = info.remoteAddress.address;
       return a.startsWith('::ffff:') && a.contains('.') ? a.substring(7) : a;

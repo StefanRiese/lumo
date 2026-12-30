@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lumo – Gerät einrichten</title>
+<style>
+:root { color-scheme: light dark; }
+body { font: 16px/1.5 system-ui, sans-serif; max-width: 40rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+.button { display: inline-block; padding: .6rem 1rem; border-radius: .5rem; background: #1d5bb8; color: #fff; text-decoration: none; font-weight: 600; }
+h2 { margin: 2rem 0 .3rem; font-size: 1.15rem; }
+li { margin: .3rem 0; }
+.muted { opacity: .75; }
+</style>
+</head>
+<body>
+<h1>Lumo auf diesem Gerät einrichten</h1>
+<p>Für Benachrichtigungen braucht Lumo eine sichere Verbindung (HTTPS). Dafür muss jedes Gerät dem
+Zertifikat dieses Servers einmal vertrauen. Es gilt nur für diesen Server.</p>
+<p><a class="button" href="/ca.crt">1. Zertifikat laden</a></p>
+<p>2. Zertifikat installieren (siehe unten)</p>
+<p><a class="button" href="https://@NAME@/">3. Lumo öffnen</a></p>
+
+<h2>iPhone und iPad</h2>
+<ol>
+<li>Diese Seite in <strong>Safari</strong> öffnen, „Zertifikat laden“ antippen und erlauben.</li>
+<li><em>Einstellungen → Allgemein → VPN und Geräteverwaltung</em>: das Profil „Lumo“ installieren.</li>
+<li><em>Einstellungen → Allgemein → Info → Zertifikatsvertrauenseinstellungen</em>: „Lumo“ einschalten.</li>
+<li>„Lumo öffnen“ antippen, dann <em>Teilen → Zum Home-Bildschirm</em> und Lumo von dort starten.</li>
+</ol>
+
+<h2>Android</h2>
+<ol>
+<li>„Zertifikat laden“ antippen.</li>
+<li>In den Einstellungen nach „CA-Zertifikat“ suchen, „CA-Zertifikat installieren“ wählen, die Warnung
+bestätigen und die geladene Datei auswählen.</li>
+<li>„Lumo öffnen“ in Chrome antippen und im Menü <em>Zum Startbildschirm hinzufügen</em> wählen.</li>
+</ol>
+
+<h2>Windows</h2>
+<ol>
+<li>Geladene Datei öffnen, <em>Zertifikat installieren → Lokaler Computer</em>.</li>
+<li><em>Alle Zertifikate in folgendem Speicher speichern → Vertrauenswürdige Stammzertifizierungsstellen</em>.</li>
+<li>Browser neu starten.</li>
+</ol>
+
+<h2>Mac</h2>
+<ol>
+<li>Geladene Datei öffnen: sie landet in der Schlüsselbundverwaltung.</li>
+<li>Dort „Lumo“ doppelklicken, <em>Vertrauen → Immer vertrauen</em>.</li>
+</ol>
+
+<p>Danach in Lumo: <em>Einstellungen → Benachrichtigungen → Auf diesem Gerät einschalten</em>.</p>
+<p class="muted">Fingerabdruck des Zertifikats (SHA-256), auch in der Ausgabe von install.sh:<br><code style="overflow-wrap:anywhere">@FINGERPRINT@</code></p>
+</body>
+</html>

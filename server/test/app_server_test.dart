@@ -500,6 +500,32 @@ void main() {
     });
   });
 
+  test(
+    'login limit counts the clients behind a proxy on this machine',
+    () async {
+      await completeSetup(await start());
+      Future<int> login(String forwarded) async {
+        final req = await client.postUrl(
+          server!.localUrl.resolve('api/auth/login'),
+        );
+        req.headers
+          ..contentType = ContentType.json
+          ..set('x-forwarded-for', forwarded);
+        req.write('{"password":"falsch"}');
+        final res = await req.close();
+        await res.drain<void>();
+        return res.statusCode;
+      }
+
+      for (var i = 0; i < 5; i++) {
+        // The first entry is what the client claims, the last one the proxy's.
+        expect(await login('10.0.0.$i, 192.168.1.50'), 401);
+      }
+      expect(await login('10.0.0.9, 192.168.1.50'), 429);
+      expect(await login('192.168.1.51'), 401);
+    },
+  );
+
   group('Web Push', () {
     late FakePushService service;
     late FakeBrowser browser;

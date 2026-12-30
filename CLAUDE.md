@@ -72,6 +72,7 @@ web/                    web UI: index.html, css/app.css, js/ (ES modules, no bui
   js/update.js          update hint/install, watchServerVersion (reloads the installed app)
 dev/mock-server.mjs     Node mock API with invented data (password "demo"; MOCK_SETUP=1: setup page)
 deploy/                 systemd units (incl. -update.path/.service), install.sh, build-release.sh, guide
+  lumo-cert             certificate and CA for install.sh --https (+ .service/.timer, https.html)
   build-macos-app.sh    universal macOS app from the arm64 + x64 builds (lipo)
   macos/                menu bar app (main.swift) and Info.plist
   desktop/              app/tray/menu bar icons (make-icons.py); DESKTOP.md: desktop apps

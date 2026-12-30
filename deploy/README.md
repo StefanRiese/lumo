@@ -64,7 +64,7 @@ Auf diesem Gerät einschalten*, then press **Test**. With several children, each
 which ones it is notified about.
 
 **HTTPS is required** (rule of the browsers): over `http://lumo.local:8080` or the IP address
-notifications cannot be switched on. See [HTTPS](#access-from-outside-the-lan). Exception:
+notifications cannot be switched on. Set it up with `install.sh --https`, see [HTTPS](#https). Exception:
 `http://localhost` / `http://127.0.0.1` on the computer the server runs on.
 
 - **iPhone / iPad** (iOS 16.4 or newer): only in the installed app. In Safari open Lumo over
@@ -104,6 +104,28 @@ Allgemein*), with `install.sh --configure`, or by editing `config.env` and resta
 Without internet access on the container, copy a release archive over and use
 `bash install.sh --from lumo-linux-x64.tar.gz`.
 
+## HTTPS
+
+```sh
+bash /opt/lumo/deploy/install.sh --https            # https://<hostname>.local
+bash /opt/lumo/deploy/install.sh --https lumo.home  # another name (needs a DNS entry in the router)
+```
+
+This installs nginx in front of Lumo with a certificate from an own CA. The CA is made on the
+server and limited to its names and its current IP address, so its key is of no use for other
+websites. **Every device has to trust it once:** open `http://<hostname>.local` on the device, the
+page explains the steps for iPhone, Android, Windows and Mac. Compare the fingerprint with the
+output of `install.sh` if in doubt.
+
+- Port 8080 stays open without encryption (Home Assistant, old bookmarks). Leave „Nur über HTTPS“
+  off as long as something logs in there.
+- `lumo-cert.timer` renews the certificate; the devices keep trusting it for ten years.
+- If the IP address changes, the name keeps working. For a new name or address in the
+  certificate run `--https-off`, then `--https`; the devices must trust the new CA.
+- Ports 80 and 443 must be free or used by nginx. Other sites of an existing nginx stay.
+- Alternatives without an own CA: Tailscale Serve or an existing reverse proxy, see
+  [below](#access-from-outside-the-lan).
+
 ## School meals and WebUntis (optional)
 
 Both are read-only and set up per child in the web UI under *Einstellungen* (tab of the child):
@@ -124,6 +146,7 @@ The logins are tested before they are saved; removing a login switches the sourc
 | Install a specific version | `bash /opt/lumo/deploy/install.sh --version v0.1.0` |
 | Back to the previous version | `bash /opt/lumo/deploy/install.sh --rollback` |
 | Change logins / web password / notifications / sync | web UI: *Einstellungen* (web password also `install.sh --configure`) |
+| HTTPS on / off | `bash /opt/lumo/deploy/install.sh --https` / `--https-off` |
 | Status | `systemctl status lumo` |
 | Logs | `journalctl -u lumo -f` (failures with account `[id]`, cause and code location) |
 | Restart | web UI: *Einstellungen → Entwickler → Neustart*, or `systemctl restart lumo` (after editing config.env) |
@@ -154,6 +177,8 @@ version for `--rollback` and restarts the service. Log: `journalctl -u lumo-upda
 | `/opt/lumo/` | program (`bin/`, `lib/`), web UI (`web/`), `deploy/`, `VERSION` |
 | `/etc/lumo/config.env` | configuration (mode 600, root) |
 | `/var/lib/lumo/` | database `lumo.db`: settings from the web UI, the accounts with their logins, cached portal data, web logins (hashed), notification state; `setup-token` until set up |
+| `/etc/ssl/lumo/` | with `--https`: CA, certificate and keys, `hosts` (names in the certificate) |
+| `/etc/nginx/sites-available/lumo` | with `--https`: nginx site (overwritten by updates) |
 | `/etc/systemd/system/lumo.service` | systemd unit |
 | `/etc/systemd/system/lumo-update.{path,service}` | updates requested in the web UI (root) |
 

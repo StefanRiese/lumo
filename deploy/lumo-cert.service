@@ -1,0 +1,6 @@
+[Unit]
+Description=Renew the HTTPS certificate of Lumo when it runs out soon
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/lumo-cert

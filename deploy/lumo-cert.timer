@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the HTTPS certificate of Lumo every week
+
+[Timer]
+OnCalendar=weekly
+Persistent=true
+RandomizedDelaySec=1h
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,52 @@
+#!/bin/sh
+# HTTPS certificate of this Lumo server, signed by its own CA. Installed by
+# `install.sh --https` as /usr/local/sbin/lumo-cert; lumo-cert.timer runs it every week.
+# Makes the CA once, and the server certificate when it is missing or has less than 60 days left.
+# The CA is limited to the names and the address in $DIR/hosts: its key is of no use for other sites.
+set -eu
+DIR=${TLS_DIR:-/etc/ssl/lumo}
+cd "$DIR"
+umask 077
+
+# hosts: one entry per line, "DNS:name" or "IP:address"; the first one names the certificate.
+name=$(sed -n '1s/^[A-Z]*://p' hosts)
+[ -n "$name" ] || { echo "lumo-cert: $DIR/hosts is empty" >&2; exit 1; }
+san=$(paste -sd, hosts)
+tmp=$(mktemp -d "$DIR/.new.XXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+
+if [ ! -f ca.key ] || [ ! -f ca.crt ]; then
+    permitted=$(sed -e 's/^/permitted;/' -e '/;IP:/s|$|/255.255.255.255|' hosts | paste -sd,)
+    openssl ecparam -name prime256v1 -genkey -noout -out "$tmp/ca.key"
+    openssl req -x509 -new -key "$tmp/ca.key" -sha256 -days 3650 -out "$tmp/ca.crt" -subj "/CN=Lumo ($name)" \
+        -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+        -addext "keyUsage=critical,keyCertSign,cRLSign" \
+        -addext "nameConstraints=critical,$permitted"
+    chmod 644 "$tmp/ca.crt"
+    mv "$tmp/ca.key" ca.key
+    mv "$tmp/ca.crt" ca.crt
+    rm -f server.crt
+fi
+
+if [ -f server.key ] && [ -f server.crt ] &&
+    openssl x509 -in server.crt -noout -checkend $((60 * 86400)) >/dev/null; then
+    exit 0
+fi
+openssl ecparam -name prime256v1 -genkey -noout -out "$tmp/server.key"
+openssl req -new -key "$tmp/server.key" -subj "/CN=$name" -out "$tmp/server.csr"
+cat > "$tmp/ext" <<EOF
+basicConstraints=critical,CA:FALSE
+keyUsage=critical,digitalSignature
+extendedKeyUsage=serverAuth
+subjectAltName=$san
+subjectKeyIdentifier=hash
+authorityKeyIdentifier=keyid
+EOF
+# Apple accepts at most 825 days from a private CA.
+openssl x509 -req -in "$tmp/server.csr" -CA ca.crt -CAkey ca.key -sha256 -days 397 \
+    -extfile "$tmp/ext" -out "$tmp/server.crt" 2>/dev/null
+openssl verify -CAfile ca.crt "$tmp/server.crt" >/dev/null
+chmod 644 "$tmp/server.crt"
+mv "$tmp/server.key" server.key
+mv "$tmp/server.crt" server.crt
+if [ "${SKIP_SYSTEMD:-0}" != 1 ] && systemctl is-active --quiet nginx; then systemctl reload nginx; fi

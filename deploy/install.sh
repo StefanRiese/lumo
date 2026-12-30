@@ -6,6 +6,9 @@
 #   install.sh --version v1.2.0      install a specific release
 #   install.sh --from FILE.tar.gz    install from a local release archive
 #   install.sh --configure           (re)enter credentials in config.env
+#   install.sh --https [NAME]        HTTPS with an own certificate (needed for notifications
+#                                    on phones); NAME: default <hostname>.local
+#   install.sh --https-off           remove HTTPS again
 #   install.sh --rollback            switch back to the previously installed version
 #   install.sh --uninstall [--purge] remove the program (--purge: also config + data)
 #   install.sh --auto-update         install the version requested in the web UI
@@ -27,6 +30,11 @@ AVAHI_SERVICE_FILE=${AVAHI_SERVICE_FILE:-/etc/avahi/services/$APP.service}
 UPDATE_UNITS=("$APP-update.path" "$APP-update.service")
 DROPIN_DIR="$UNIT_DIR/$APP.service.d"
 STATE_DIR=${STATE_DIR:-/var/lib/$APP}
+TLS_DIR=${TLS_DIR:-/etc/ssl/$APP}
+CERT_TOOL=${CERT_TOOL:-/usr/local/sbin/$APP-cert}
+NGINX_DIR=${NGINX_DIR:-/etc/nginx}
+NGINX_SITE="$NGINX_DIR/sites-available/$APP"
+NGINX_LINK="$NGINX_DIR/sites-enabled/$APP"
 # For testing the script without root/systemd (not for normal use).
 SKIP_SYSTEMD=${SKIP_SYSTEMD:-0}
 SKIP_USER=${SKIP_USER:-0}
@@ -36,19 +44,26 @@ from=""
 version=latest
 interactive=1
 purge=0
+https_name=""
 [[ -t 0 ]] || interactive=0
 
 say() { printf '\033[1m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33mWarnung:\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[31mFehler:\033[0m %s\n' "$*" >&2; exit 1; }
 
-usage() { sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'; }
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --from) from=${2:?--from needs a file}; shift 2 ;;
     --version) version=${2:?--version needs a tag}; shift 2 ;;
     --configure) action=configure; shift ;;
+    --https)
+      action=https
+      shift
+      if [[ $# -gt 0 && $1 != -* ]]; then https_name=$1; shift; fi
+      ;;
+    --https-off) action=https-off; shift ;;
     --rollback) action=rollback; shift ;;
     --uninstall) action=uninstall; shift ;;
     --auto-update) action=auto-update; interactive=0; shift ;;
@@ -338,6 +353,81 @@ announce_service() {
 EOF
 }
 
+# --- HTTPS -------------------------------------------------------------------
+# nginx in front of the server, with a certificate from an own CA that every
+# device has to trust once (page on port 80). The HTTP port of the server stays
+# as it is, e.g. for Home Assistant.
+
+https_enabled() { [[ -e $NGINX_LINK && -f $TLS_DIR/hosts ]]; }
+
+https_host() { sed -n '1s/^[A-Z]*://p' "$TLS_DIR/hosts"; }
+
+ca_fingerprint() { openssl x509 -in "$TLS_DIR/ca.crt" -noout -fingerprint -sha256 | cut -d= -f2; }
+
+# Certificate, page and nginx site from the installed version (also after an update).
+write_https() {
+  local port name names fingerprint
+  port=$(config_get PORT)
+  [[ $port =~ ^[0-9]{1,5}$ ]] || port=8080
+  install -m 755 "$PREFIX/deploy/$APP-cert" "$CERT_TOOL"
+  install -m 644 "$PREFIX/deploy/$APP-cert.service" "$PREFIX/deploy/$APP-cert.timer" "$UNIT_DIR/"
+  TLS_DIR=$TLS_DIR SKIP_SYSTEMD=$SKIP_SYSTEMD "$CERT_TOOL" || return 1
+  name=$(https_host)
+  names=$(sed 's/^[A-Z]*://' "$TLS_DIR/hosts" | paste -sd' ')
+  fingerprint=$(ca_fingerprint)
+  sed -e "s/@NAME@/$name/g" -e "s/@FINGERPRINT@/$fingerprint/g" "$PREFIX/deploy/https.html" > "$TLS_DIR/index.html"
+  chmod 644 "$TLS_DIR/index.html"
+  cat > "$NGINX_SITE" <<EOF
+# Written by install.sh --https (overwritten by updates)
+server {
+    listen 80;
+    listen [::]:80;
+    server_name $names;
+    # Only the page that explains how to trust the certificate.
+    location = / { root $TLS_DIR; try_files /index.html =404; }
+    location = /ca.crt { root $TLS_DIR; types { } default_type application/x-x509-ca-cert; }
+    location / { return 302 https://\$host\$request_uri; }
+}
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name $names;
+    ssl_certificate $TLS_DIR/server.crt;
+    ssl_certificate_key $TLS_DIR/server.key;
+    location / {
+        proxy_pass http://127.0.0.1:$port;
+        proxy_http_version 1.1;
+        proxy_set_header Host \$host;
+        proxy_set_header Connection "";
+        proxy_set_header X-Forwarded-For \$remote_addr;
+        # Live updates (Server-Sent Events)
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+}
+EOF
+}
+
+# An update must not fail because of HTTPS: it only warns.
+refresh_https() {
+  https_enabled || return 0
+  if [[ ! -f $PREFIX/deploy/$APP-cert ]]; then return 0; fi # older version (--version)
+  if write_https && systemd daemon-reload && { [[ $SKIP_SYSTEMD == 1 ]] || nginx -t -q; }; then
+    systemd reload nginx || warn "nginx konnte nicht neu geladen werden (HTTPS)"
+  else
+    warn "HTTPS konnte nicht aktualisiert werden: bash $PREFIX/deploy/install.sh --https"
+  fi
+}
+
+https_summary() {
+  local name
+  name=$(https_host)
+  echo "  HTTPS:          https://$name"
+  echo "  Geräte einrichten (Handy, PC – einmal pro Gerät): http://$name"
+  echo "  Fingerabdruck des Zertifikats (SHA-256):"
+  echo "    $(ca_fingerprint)"
+}
+
 # Unprivileged LXC without "nesting" cannot set up the sandbox namespaces.
 relax_sandbox() {
   mkdir -p "$DROPIN_DIR"
@@ -424,6 +514,7 @@ summary() {
       echo "                  http://$(hostname).local:${port:-8080}"
     fi
   fi
+  if https_enabled; then https_summary; fi
   local token
   token=$(cat "$STATE_DIR/setup-token" 2>/dev/null || true)
   if [[ -n $token ]]; then
@@ -465,7 +556,91 @@ do_install() {
   ensure_avahi
   announce_service
   start_service
+  refresh_https
   summary
+  if ! https_enabled; then
+    echo "  HTTPS (nötig für Benachrichtigungen aufs Handy):"
+    echo "                  bash $PREFIX/deploy/install.sh --https"
+  fi
+}
+
+do_https() {
+  need_root
+  [[ -f $PREFIX/deploy/$APP-cert ]] || die "$APP ist nicht installiert oder zu alt: zuerst install.sh ausführen."
+  local ip own
+  own="$(hostname).local"
+  own=${own,,}
+  https_name=${https_name,,}
+  if [[ -f $TLS_DIR/hosts ]]; then
+    if [[ -n $https_name && $https_name != "$(https_host)" ]]; then
+      die "HTTPS ist schon für $(https_host) eingerichtet. Für einen anderen Namen zuerst --https-off (danach müssen alle Geräte dem neuen Zertifikat vertrauen)."
+    fi
+  else
+    https_name=${https_name:-$own}
+    [[ ${#https_name} -le 50 && $https_name =~ ^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$ ]] ||
+      die "Ungültiger Name: $https_name (Beispiel: lumo.local)"
+  fi
+
+  if [[ $SKIP_SYSTEMD != 1 ]]; then
+    local busy
+    busy=$(ss -Hltnp '( sport = :80 or sport = :443 )' 2>/dev/null | grep -v '"nginx"' || true)
+    [[ -z $busy ]] || die "Port 80 oder 443 ist schon belegt: $busy"
+    if ! command -v nginx >/dev/null || ! command -v openssl >/dev/null; then
+      say "Installiere nginx und openssl"
+      { apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q nginx openssl; } >/dev/null 2>&1 ||
+        die "nginx konnte nicht installiert werden: apt install nginx openssl"
+    fi
+  fi
+  ensure_avahi
+
+  say "Richte HTTPS ein"
+  mkdir -p "$TLS_DIR"
+  chmod 755 "$TLS_DIR"
+  if [[ ! -f $TLS_DIR/hosts ]]; then
+    ip=$(hostname -I 2>/dev/null | awk '{ for (i = NF; i > 0; i--) if ($i ~ /^[0-9.]+$/) ip = $i } END { print ip }')
+    {
+      echo "DNS:$https_name"
+      [[ $https_name == "$own" || ! $own =~ ^[a-z0-9-]+\.local$ ]] || echo "DNS:$own"
+      [[ -z $ip ]] || echo "IP:$ip"
+    } > "$TLS_DIR/hosts"
+  fi
+  write_https || die "Das Zertifikat konnte nicht erzeugt werden."
+  ln -sfn "$NGINX_SITE" "$NGINX_LINK"
+  if [[ $SKIP_SYSTEMD != 1 ]]; then
+    if ! nginx -t -q; then
+      rm -f "$NGINX_LINK"
+      die "nginx nimmt die Konfiguration nicht an (siehe oben)."
+    fi
+    systemctl daemon-reload
+    systemctl enable --now "$APP-cert.timer" >/dev/null 2>&1 || warn "$APP-cert.timer läuft nicht: das Zertifikat wird nicht erneuert"
+    systemctl enable nginx >/dev/null 2>&1 || true
+    systemctl reload-or-restart nginx || die "nginx startet nicht: journalctl -u nginx"
+    if command -v curl >/dev/null; then
+      curl -fsS -o /dev/null --max-time 5 --retry 5 --retry-connrefused --cacert "$TLS_DIR/ca.crt" \
+        --resolve "$(https_host):443:127.0.0.1" "https://$(https_host)/healthz" ||
+        die "HTTPS antwortet nicht. Läuft der Dienst? systemctl status $APP nginx"
+    fi
+  fi
+  echo
+  say "HTTPS ist eingerichtet."
+  https_summary
+}
+
+remove_https() {
+  systemd disable --now "$APP-cert.timer" >/dev/null 2>&1 || true
+  rm -f "$UNIT_DIR/$APP-cert.service" "$UNIT_DIR/$APP-cert.timer" "$CERT_TOOL"
+  if [[ -e $NGINX_SITE || -L $NGINX_LINK ]]; then
+    rm -f "$NGINX_LINK" "$NGINX_SITE"
+    systemd reload nginx >/dev/null 2>&1 || true
+  fi
+}
+
+do_https_off() {
+  need_root
+  remove_https
+  rm -rf "$TLS_DIR"
+  systemd daemon-reload || true
+  say "HTTPS entfernt (das Paket nginx bleibt installiert). Benachrichtigungen aufs Handy brauchen HTTPS."
 }
 
 # Run by lumo-update.service when the web UI asked for an update
@@ -536,10 +711,11 @@ do_uninstall() {
   systemd disable --now "$APP" "${UPDATE_UNITS[0]}" >/dev/null 2>&1 || true
   rm -f "$UNIT_FILE" "${UPDATE_UNITS[@]/#/$UNIT_DIR/}"
   rm -f "$AVAHI_SERVICE_FILE"
+  remove_https
   rm -rf "$DROPIN_DIR" "$PREFIX" "$PREFIX.old" "$PREFIX.new"
   systemd daemon-reload || true
   if [[ $purge == 1 ]]; then
-    rm -rf "$CONFIG_DIR" "$STATE_DIR"
+    rm -rf "$CONFIG_DIR" "$STATE_DIR" "$TLS_DIR"
     if [[ $SKIP_USER != 1 ]] && getent passwd "$SERVICE_USER" >/dev/null; then
       userdel "$SERVICE_USER" || true
     fi
@@ -552,6 +728,8 @@ do_uninstall() {
 case $action in
   install) do_install ;;
   configure) do_configure ;;
+  https) do_https ;;
+  https-off) do_https_off ;;
   rollback) do_rollback ;;
   uninstall) do_uninstall ;;
   auto-update) do_auto_update ;;
