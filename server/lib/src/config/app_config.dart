@@ -77,7 +77,7 @@ class AppConfig {
   /// Look for new releases on GitHub (UPDATE_CHECK, default on).
   final bool updateCheck;
 
-  /// Balance below this is highlighted in the web UI (CASEDA_BALANCE_WARNING).
+  /// Balance below this is highlighted in the web UI and notified about (CASEDA_BALANCE_WARNING).
   final int mealsBalanceWarningCents;
 
   const AppConfig({
@@ -189,19 +189,24 @@ class AppConfig {
 
     final kinds = <WatchKind>{};
     var alertOnFailures = false;
+    var alertOnLowBalance = false;
     for (final part
-        in (get('NOTIFY') ?? 'substitutions,homework,grades,errors')
+        in (get('NOTIFY') ?? 'substitutions,homework,grades,balance,errors')
             .split(',')
             .where((p) => p.trim().isNotEmpty)) {
       if (part.trim().toLowerCase() == 'errors') {
         alertOnFailures = true;
         continue;
       }
+      if (part.trim().toLowerCase() == 'balance') {
+        alertOnLowBalance = true;
+        continue;
+      }
       final k = WatchKind.parse(part);
       if (k == null) {
         problems.add(
           'NOTIFY: unknown "$part" '
-          '(allowed: substitutions, homework, grades, errors)',
+          '(allowed: substitutions, homework, grades, balance, errors)',
         );
       } else {
         kinds.add(k);
@@ -236,6 +241,8 @@ class AppConfig {
         kinds: kinds,
         includeGradeValues: _bool(env['NOTIFY_GRADE_VALUES']),
         alertOnFailures: alertOnFailures,
+        alertOnLowBalance: alertOnLowBalance,
+        balanceWarningCents: warning ?? 1000,
       ),
       sync: SyncConfig(
         enabled: !const {

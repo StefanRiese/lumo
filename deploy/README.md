@@ -61,7 +61,8 @@ an installation that is set up).
 Lumo sends notifications with **Web Push** directly to the browser or the installed app; no extra
 app or account is needed. Switch them on **on each device**: *Einstellungen → Benachrichtigungen →
 Auf diesem Gerät einschalten*, then press **Test**. With several children, each device can choose
-which ones it is notified about.
+which ones it is notified about. *Umbenennen* gives a device its own name, e.g. to tell two
+iPhones apart.
 
 **HTTPS is required** (rule of the browsers): over `http://lumo.local:8080` or the IP address
 notifications cannot be switched on. Set it up with `install.sh --https`, see [HTTPS](#https). Exception:
@@ -81,6 +82,8 @@ What happens:
 - the first check after setup only records the current state (no flood of old entries);
 - new or changed substitutions, new homework and new grades are sent once each;
   tapping a notification opens the matching page;
+- a school meals balance (Caseda) below the limit set at *Schulessen* is reported once, with the
+  amount, and again only after it was topped up;
 - grade values are **not** included by default (`NOTIFY_GRADE_VALUES='true'` to change);
 - if no device can be reached, the notification is sent with the next check. If only some fail,
   they are tried again for about an hour (not after a restart of the server);

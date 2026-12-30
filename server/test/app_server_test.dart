@@ -581,6 +581,10 @@ void main() {
       );
       expect((await call('DELETE', '/api/push/subscriptions/x')).status, 401);
       expect(
+        (await call('PUT', '/api/push/subscriptions/x', json: {})).status,
+        401,
+      );
+      expect(
         (await call('POST', '/api/push/subscriptions/x/test')).status,
         401,
       );
@@ -647,6 +651,26 @@ void main() {
       r = await call('DELETE', '/api/push/subscriptions/$id', cookie: cookie);
       expect(r.status, 404);
       expect(await enabled(), isFalse);
+    });
+
+    test('rename a device', () async {
+      final id = await register('handy', cookie);
+      Future<({int status, dynamic body})> rename(String id, Object? n) async {
+        final r = await call(
+          'PUT',
+          '/api/push/subscriptions/$id',
+          cookie: cookie,
+          json: {'name': n},
+        );
+        return (status: r.status, body: r.body);
+      }
+
+      final r = await rename(id, 'iPhone Papa');
+      expect(r.status, 200);
+      expect(r.body['name'], 'iPhone Papa');
+      expect((await devices(cookie)).single['name'], 'iPhone Papa');
+      expect((await rename(id, ' ')).status, 400);
+      expect((await rename('0000', 'x')).status, 404);
     });
 
     test('invalid registrations: 400', () async {

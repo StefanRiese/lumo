@@ -6,6 +6,14 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+### Added
+- Notification when the school meals balance (Caseda) falls below the limit, with the amount:
+  *Einstellungen → Benachrichtigungen → Guthaben Schulessen*. Once each time it falls below, again
+  after it was topped up. If the kinds of notifications were changed in the web UI or
+  `config.env` before, switch it on there (`NOTIFY=…,balance`).
+- Devices with notifications can be renamed (*Umbenennen*), for example to tell two iPhones apart. API:
+  `PUT /api/push/subscriptions/{id}`.
+
 ## [0.31.0] – 2026-12-30
 
 ### Added

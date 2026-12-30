@@ -1150,4 +1150,8 @@ code { font-size: .88em; padding: .1rem .3rem; border-radius: 4px; background: v
 .push-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: var(--radius); }
 .push-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .5rem .75rem; border-bottom: 1px solid var(--border); }
 .push-list li:last-child { border-bottom: 0; }
+.push-own { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.push-rename { display: flex; flex-wrap: wrap; gap: .5rem; }
+.push-rename .input { flex: 1 1 10rem; width: auto; min-width: 0; }
 .push-name { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.push-name.push-rename { flex-basis: 100%; }

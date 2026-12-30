@@ -590,6 +590,99 @@ void main() {
     });
   });
 
+  group('low school meals balance', () {
+    late AppDatabase db;
+    late SphService service;
+    late RecordingNotifier notifier;
+    late SyncService sync;
+    late _Balance meals;
+
+    void create({bool alert = true, int limit = 1000}) {
+      sync = SyncService(
+        service: service,
+        cache: Api.createCache(now: () => now),
+        db: db,
+        meals: meals,
+        config: const SyncConfig(pause: Duration.zero),
+        now: () => now,
+      );
+      Poller(
+        sync: sync,
+        db: db,
+        notifier: notifier,
+        config: PollerConfig(
+          kinds: const {},
+          alertOnLowBalance: alert,
+          balanceWarningCents: limit,
+        ),
+        now: () => now,
+      );
+    }
+
+    Future<int> balance(int? cents) async {
+      meals.cents = cents;
+      await sync.refreshNow([SyncTask.meals]);
+      return notifier.sent.length;
+    }
+
+    setUp(() {
+      service = SphService(FakeGateway(), now: () => now);
+      db = AppDatabase.inMemory();
+      notifier = RecordingNotifier();
+      meals = _Balance();
+      create();
+    });
+
+    tearDown(() async {
+      await sync.stop();
+      await service.dispose();
+      db.close();
+    });
+
+    test('once each time it falls below the limit', () async {
+      expect(await balance(1000), 0, reason: 'at the limit');
+      expect(await balance(840), 1);
+      final n = notifier.sent.single;
+      expect(n.title, 'Guthaben niedrig: 8,40 €');
+      expect(n.message, contains('unter 10,00 €'));
+      expect(n.clickPath, '/schulessen');
+      expect(await balance(450), 1, reason: 'still low');
+      expect(await balance(null), 1, reason: 'unknown');
+      create(); // restart
+      expect(await balance(60), 1);
+      expect(await balance(5060), 1, reason: 'topped up');
+      expect(await balance(-305), 2);
+      expect(notifier.sent.last.title, 'Guthaben niedrig: -3,05 €');
+    });
+
+    test('a failed delivery is tried again at the next sync', () async {
+      notifier.failNext = 1;
+      expect(await balance(500), 0);
+      expect(await balance(500), 1);
+      expect(await balance(500), 1);
+    });
+
+    test('off: nothing; switched on while low: one message', () async {
+      create(alert: false);
+      expect(await balance(500), 0);
+      create();
+      expect(await balance(500), 1);
+      create(alert: false);
+      expect(await balance(500), 1);
+      create();
+      expect(await balance(500), 2);
+    });
+
+    test('without a device recorded once, sent when there is one', () async {
+      notifier.delivers = false;
+      expect(await balance(500), 1);
+      expect(await balance(500), 1);
+      notifier.delivers = true;
+      expect(await balance(500), 2);
+      expect(await balance(500), 2);
+    });
+  });
+
   group('SyncService', () {
     late FakeGateway gw;
     late SphService service;
@@ -968,6 +1061,25 @@ void main() {
       );
     });
 
+    test('balance in NOTIFY switches the balance alert on (default: on)', () {
+      final byDefault = AppConfig.fromEnv({
+        ...base,
+        'CASEDA_BALANCE_WARNING': '7,50',
+      }).poller;
+      expect(byDefault.alertOnLowBalance, isTrue);
+      expect(byDefault.balanceWarningCents, 750);
+      final only = AppConfig.fromEnv({...base, 'NOTIFY': 'balance'}).poller;
+      expect(only.isActive, isTrue);
+      expect(only.notifyValue, 'balance');
+      expect(
+        AppConfig.fromEnv({
+          ...base,
+          'NOTIFY': 'grades',
+        }).poller.alertOnLowBalance,
+        isFalse,
+      );
+    });
+
     test('rejects invalid values', () {
       expect(
         () => AppConfig.fromEnv({
@@ -1114,4 +1226,15 @@ class _Untis implements UntisGateway {
       ],
     );
   }
+}
+
+class _Balance implements MealsGateway {
+  int? cents;
+
+  @override
+  Uri? get orderUrl => null;
+
+  @override
+  Future<MealsSnapshot> load(DateTime today) async =>
+      MealsSnapshot(balanceCents: cents, orders: const []);
 }

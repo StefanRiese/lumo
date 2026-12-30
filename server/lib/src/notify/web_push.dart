@@ -19,6 +19,10 @@ class PushDevice {
   /// Shown in the settings, e.g. "iPhone" or "Firefox (Linux)".
   final String name;
 
+  /// [name] was chosen by the user: the browser does not change it when it
+  /// registers again.
+  final bool named;
+
   /// Address at the push service of the browser maker. A secret: whoever
   /// knows it can address the device.
   final Uri endpoint;
@@ -41,6 +45,7 @@ class PushDevice {
   const PushDevice({
     required this.id,
     required this.name,
+    this.named = false,
     required this.endpoint,
     required this.p256dh,
     required this.auth,
@@ -57,12 +62,15 @@ class PushDevice {
   bool follows(String account) => accounts?.contains(account) ?? true;
 
   PushDevice copyWith({
+    String? name,
+    bool? named,
     Set<String>? accounts,
     DateTime? lastSuccess,
     String? Function()? lastError,
   }) => PushDevice(
     id: id,
-    name: name,
+    name: name ?? this.name,
+    named: named ?? this.named,
     endpoint: endpoint,
     p256dh: p256dh,
     auth: auth,
@@ -76,6 +84,7 @@ class PushDevice {
   factory PushDevice.fromJson(Map<String, Object?> j) => PushDevice(
     id: j['id'] as String,
     name: j['name'] as String,
+    named: j['named'] == true,
     endpoint: Uri.parse(j['endpoint'] as String),
     p256dh: base64UrlBytes(j['p256dh'] as String),
     auth: base64UrlBytes(j['auth'] as String),
@@ -89,6 +98,7 @@ class PushDevice {
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
+    if (named) 'named': true,
     'endpoint': endpoint.toString(),
     'p256dh': base64UrlNoPad(p256dh),
     'auth': base64UrlNoPad(auth),
@@ -249,14 +259,16 @@ class WebPushService {
       }
       accounts = rawAccounts.cast<String>().toSet();
     }
-    final rawName = body['name'];
-    var name = rawName is String ? rawName.trim() : '';
-    if (name.isEmpty) name = 'Gerät';
-    if (name.length > maxNameLength) name = name.substring(0, maxNameLength);
-
     final id = PushDevice.idOf(rawEndpoint as String);
     final all = devices;
     final previous = all.where((d) => d.id == id).firstOrNull;
+    // A name chosen by the user stays, also when the browser replaced the
+    // endpoint (same login, see below).
+    final renamed = [
+      ?previous,
+      ...all.where((d) => d.session == session),
+    ].where((d) => d.named).firstOrNull;
+    final name = renamed?.name ?? _name(body['name']) ?? 'Gerät';
     // The same login with another endpoint: the browser replaced it.
     final others = [
       for (final d in all)
@@ -268,6 +280,7 @@ class WebPushService {
     final device = PushDevice(
       id: id,
       name: name,
+      named: renamed != null,
       endpoint: endpoint,
       p256dh: p256dh,
       auth: auth,
@@ -280,6 +293,27 @@ class WebPushService {
     _save([...others, device]);
     if (previous == null) _log('web push: device added ($name)');
     return device;
+  }
+
+  /// Renames a device; null = no such device. Throws [FormatException] for
+  /// an empty name.
+  PushDevice? rename(String id, Object? name) {
+    final clean = _name(name);
+    if (clean == null) throw const FormatException('A name is required');
+    final all = devices;
+    final i = all.indexWhere((d) => d.id == id);
+    if (i < 0) return null;
+    all[i] = all[i].copyWith(name: clean, named: true);
+    _save(all);
+    return all[i];
+  }
+
+  /// One line, at most [maxNameLength] characters; null = empty or no text.
+  static String? _name(Object? v) {
+    if (v is! String) return null;
+    final runes = v.replaceAll(RegExp(r'[\s\x00-\x1f\x7f]+'), ' ').trim().runes;
+    if (runes.isEmpty) return null;
+    return String.fromCharCodes(runes.take(maxNameLength)).trim();
   }
 
   static Uint8List? _bytes(Object? v) {

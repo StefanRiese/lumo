@@ -300,7 +300,8 @@ it); unknown non-API paths return `index.html`.
 
 `Poller` checks the data of every sync of substitutions, homework and
 grades for new items and sends them to the registered devices with Web
-Push; without a device they are only recorded.
+Push; without a device they are only recorded. It also reports a low school meals balance and a
+sync that keeps failing.
 
 ```
 lib/src/storage/app_database.dart   SQLite: seen items, status, web sessions (hashed), cache

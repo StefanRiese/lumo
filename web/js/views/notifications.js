@@ -9,6 +9,7 @@ const KIND_LABELS = {
   substitutions: 'Vertretungen',
   homework: 'Hausaufgaben',
   grades: 'Noten',
+  balance: 'Guthaben Schulessen',
   errors: 'Fehler beim Abgleich',
 };
 

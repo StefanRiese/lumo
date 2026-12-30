@@ -99,6 +99,7 @@ const _eventPing = Duration(seconds: 25);
 ///   POST /api/notifications/check    check for changes now
 ///   GET    /api/push        key for the browser and registered devices
 ///   POST   /api/push/subscriptions  register this browser (or change it)
+///   PUT    /api/push/subscriptions/{id}       rename a device
 ///   DELETE /api/push/subscriptions/{id}       remove a device
 ///   POST   /api/push/subscriptions/{id}/test  test message to one device
 /// Several children (accounts): every data endpoint above (account …
@@ -349,6 +350,7 @@ class Api {
       ..post('/api/notifications/check', _notificationCheck)
       ..get('/api/push', _pushInfo)
       ..post('/api/push/subscriptions', _pushRegister)
+      ..put('/api/push/subscriptions/<id>', _pushRename)
       ..delete('/api/push/subscriptions/<id>', _pushRemove)
       ..post('/api/push/subscriptions/<id>/test', _pushTest)
       ..get('/api/accounts', _accounts)
@@ -1309,10 +1311,7 @@ class Api {
     return _json(200, {
       'enabled': true,
       'target': p.notifier.description,
-      'kinds': [
-        for (final k in c.kinds) k.name,
-        if (c.alertOnFailures) 'errors',
-      ],
+      'kinds': c.names,
       'sync': sc.enabled,
       'intervalMinutes': sc.interval.inMinutes,
       'gradesIntervalMinutes': sc.detailsInterval.inMinutes,
@@ -1411,6 +1410,20 @@ class Api {
             knownAccounts: children.keys.toSet(),
           );
           return _json(200, device.describe(session));
+        } on FormatException catch (e) {
+          return _error(400, 'bad_request', e.message);
+        }
+      });
+
+  Future<Response> _pushRename(Request request, String id) =>
+      _withPush(request, (push, session) async {
+        final (body, bad) = await _accountBody(request);
+        if (bad != null) return bad;
+        try {
+          final device = push.rename(id, body!['name']);
+          return device == null
+              ? _error(404, 'not_found', 'No such device')
+              : _json(200, device.describe(session));
         } on FormatException catch (e) {
           return _error(400, 'bad_request', e.message);
         }

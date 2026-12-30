@@ -193,6 +193,22 @@ Detection detectSubstitutions(
   return Detection(current, pending);
 }
 
+/// Amount in euros, e.g. "8,40 €".
+String euroText(int cents) {
+  final c = cents.abs();
+  return '${cents < 0 ? '-' : ''}${c ~/ 100},'
+      '${(c % 100).toString().padLeft(2, '0')} €';
+}
+
+/// The school meals balance is below the limit.
+AppNotification lowBalanceNotification(int cents, int limitCents) =>
+    AppNotification(
+      title: 'Guthaben niedrig: ${euroText(cents)}',
+      message:
+          'Das Guthaben fürs Schulessen liegt unter ${euroText(limitCents)}.',
+      clickPath: '/schulessen',
+    );
+
 /// New homework (changes to the "done" flag are ignored).
 Detection detectHomework(List<Homework> items, Set<String> seen) {
   final current = <String>{};

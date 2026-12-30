@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../caseda/caseda.dart';
 import '../models/models.dart';
 import '../sph/sph_service.dart';
 import '../storage/portal_state.dart';
@@ -31,6 +32,10 @@ class PollerConfig {
   /// times in a row), e.g. because the portal changed its pages.
   final bool alertOnFailures;
 
+  /// Notify when the school meals balance falls below [balanceWarningCents].
+  final bool alertOnLowBalance;
+  final int balanceWarningCents;
+
   const PollerConfig({
     this.kinds = const {
       WatchKind.substitutions,
@@ -39,14 +44,23 @@ class PollerConfig {
     },
     this.includeGradeValues = false,
     this.alertOnFailures = false,
+    this.alertOnLowBalance = false,
+    this.balanceWarningCents = 1000,
   });
 
   /// Something is to be notified about.
-  bool get isActive => kinds.isNotEmpty || alertOnFailures;
+  bool get isActive => kinds.isNotEmpty || alertOnFailures || alertOnLowBalance;
 
-  /// The `NOTIFY` setting value: the watched kinds and `errors`.
-  String get notifyValue =>
-      [...kinds.map((k) => k.name), if (alertOnFailures) 'errors'].join(',');
+  /// Names of everything that is notified about: the watched kinds, `balance`
+  /// and `errors`.
+  List<String> get names => [
+    for (final k in kinds) k.name,
+    if (alertOnLowBalance) 'balance',
+    if (alertOnFailures) 'errors',
+  ];
+
+  /// The `NOTIFY` setting value.
+  String get notifyValue => names.join(',');
 }
 
 /// Status of one watched kind (persisted in the database).
@@ -165,6 +179,7 @@ class Poller {
 
   Future<void> _onData(SyncTask task, Object? data) async {
     _alerted.remove(task); // the task works again
+    if (data is MealsSnapshot) await _checkBalance(data.balanceCents);
     if (task == SyncTask.lessons &&
         data is LessonsSnapshot &&
         config.kinds.contains(WatchKind.homework)) {
@@ -193,6 +208,35 @@ class Poller {
       ),
     };
     _sentTotal += await _process(kind, detection);
+  }
+
+  static const _balanceKey = 'poll:balance';
+
+  /// One notification each time the balance falls below the limit; a balance
+  /// at or above it re-arms the alert. While no device is registered it is
+  /// only recorded, once, and sent when there is one. A failed delivery is
+  /// tried again at the next sync.
+  Future<void> _checkBalance(int? cents) async {
+    if (cents == null) return; // not found on the page: nothing known
+    final state = db.getJson(_balanceKey);
+    if (!config.alertOnLowBalance || cents >= config.balanceWarningCents) {
+      if (state?['low'] == true) db.setJson(_balanceKey, {'low': false});
+      return;
+    }
+    final delivers = notifier.delivers;
+    if (state?['low'] == true && (state?['delivered'] == true || !delivers)) {
+      return;
+    }
+    try {
+      await notifier.send(
+        lowBalanceNotification(cents, config.balanceWarningCents),
+      );
+      db.setJson(_balanceKey, {'low': true, 'delivered': delivers});
+      if (delivers) _sentTotal++;
+      log('notify balance: below the limit');
+    } on NotifyException catch (e) {
+      log('notify balance failed: ${e.message}');
+    }
   }
 
   /// Seen store of the full homework list (course page sync).

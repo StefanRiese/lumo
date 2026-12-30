@@ -126,6 +126,10 @@ export async function choosePushAccounts(accounts) {
   if (subscription) await register(subscription, accounts);
 }
 
+/** Gives a device of the list another name. */
+export const renamePushDevice = (id, name) =>
+  api(`/api/push/subscriptions/${id}`, { method: 'PUT', body: { name } });
+
 /** Switches notifications off for this device. */
 export async function disablePush() {
   remember(null);

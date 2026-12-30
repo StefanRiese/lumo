@@ -292,6 +292,28 @@ void main() {
       },
     );
 
+    test('a chosen name stays when the browser registers again', () {
+      final id = add('a', session: 's1').id;
+      expect(push.rename(id, '  iPhone\n Mia ')!.name, 'iPhone Mia');
+      add('a', session: 's1', accounts: ['mia']);
+      expect(names(), ['iPhone Mia']);
+      add('a', session: 's2'); // new login
+      expect(names(), ['iPhone Mia']);
+      add('a-neu', session: 's2'); // the browser replaced the endpoint
+      expect(names(), ['iPhone Mia']);
+      add('b', session: 's3');
+      expect(names(), ['iPhone Mia', 'b']);
+
+      expect(push.rename('gibtsnicht', 'x'), isNull);
+      for (final bad in [null, 5, ' \n ']) {
+        expect(() => push.rename(id, bad), throwsFormatException);
+      }
+      final b = PushDevice.idOf(service.endpoint('b'));
+      expect(push.rename(b, 'ä' * 99)!.name, hasLength(60));
+      final emojis = push.rename(b, '😀' * 99)!.name;
+      expect(emojis.runes, hasLength(60));
+    });
+
     test('logout, new password and removed child', () {
       add('a');
       add('b');

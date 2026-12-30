@@ -9,7 +9,7 @@ import { accounts } from '../accounts.js';
 import {
   autoColor, autoSubjectOf, getCourseOverrides, getCourses, getSubjectColors, getSubjects,
 } from '../colors.js';
-import { choosePushAccounts, disablePush, enablePush, pushProblem, pushState } from '../push.js';
+import { choosePushAccounts, disablePush, enablePush, pushProblem, pushState, renamePushDevice } from '../push.js';
 import { planValues, sortClasses } from '../substitution-filter.js';
 import { SCHEMES, getScheme, setScheme } from '../scheme.js';
 import { releaseNotes, waitForNewVersion } from '../update.js';
@@ -179,7 +179,7 @@ export function mealsGroup({ form, v }) {
   }));
   return group('schulessen-hinweis', 'Schulessen',
     'Das Schulessen (Guthaben und bestellte Mahlzeiten) wird bei jedem Kind eingerichtet, im Reiter des Kindes. Bestellt wird weiterhin bei Caseda.',
-    field('Hinweis bei Guthaben unter … €', warning, 'Gilt für alle Kinder.'));
+    field('Hinweis bei Guthaben unter … €', warning, 'Gilt für alle Kinder, auch für die Benachrichtigung „Guthaben Schulessen“.'));
 }
 
 // --- Fächer & Farben -----------------------------------------------------------------------
@@ -347,6 +347,37 @@ function pushDevices() {
       h('div', { class: 'inline-fields' }, checks.map(([, c]) => c.el)));
   };
 
+  let renaming = null; // id of the device whose name is being edited
+
+  /** Name of [d] with a field to change it while it is being renamed. */
+  const nameOf = (d, ...details) => {
+    if (renaming !== d.id) return h('div', { class: 'push-name' }, d.name, details);
+    const name = input({ type: 'text', value: d.name, maxlength: '60', 'aria-label': 'Name des Geräts' });
+    const save = h('button', {
+      type: 'button', class: 'button small primary',
+      onclick: run(async () => {
+        if (!name.value.trim()) throw new ApiError(400, 'push', 'Bitte einen Namen eingeben.');
+        await renamePushDevice(d.id, name.value);
+        renaming = null;
+      }),
+    }, 'Speichern');
+    name.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault(); // not the form of the settings page
+      save.click();
+    });
+    return h('div', { class: 'push-name push-rename' }, name, save,
+      h('button', {
+        type: 'button', class: 'button small',
+        onclick: run(async () => { renaming = null; }),
+      }, 'Abbrechen'));
+  };
+
+  const renameButton = (d) => (renaming === d.id ? null : h('button', {
+    type: 'button', class: 'button small', 'aria-label': `${d.name} umbenennen`,
+    onclick: run(async () => { renaming = d.id; }),
+  }, 'Umbenennen'));
+
   const load = async () => {
     const { publicKey, devices, own } = await pushState();
     const problem = pushProblem();
@@ -354,26 +385,30 @@ function pushDevices() {
     const names = (d) => d.accounts?.map((id) => accounts.find((a) => a.id === id)?.name).filter(Boolean).join(', ');
     box.replaceChildren(...[
       problem ? h('div', { class: 'notice' }, PUSH_PROBLEMS[problem])
-        : own ? h('p', null, h('span', { class: 'badge badge-ok' }, 'eingeschaltet'), ` ${own.name}`)
+        : own ? h('div', { class: 'push-own' }, h('span', { class: 'badge badge-ok' }, 'eingeschaltet'), nameOf(own))
           : h('p', { class: 'muted' }, 'Auf diesem Gerät ausgeschaltet.'),
       own?.lastError ? h('p', { class: 'error-text' }, own.lastError) : null,
       own ? childChoice(own) : null,
       problem ? null : h('div', { class: 'button-row' }, own
-        ? [testButton(own.id), h('button', { type: 'button', class: 'button small', onclick: run(disablePush) }, 'Ausschalten')]
+        ? [testButton(own.id), renameButton(own), h('button', { type: 'button', class: 'button small', onclick: run(disablePush) }, 'Ausschalten')]
         : h('button', {
           type: 'button', class: 'button primary',
           onclick: run(async () => {
-            if (await enablePush(publicKey)) return 'Eingeschaltet. Mit „Test“ lässt sich eine Testnachricht senden.';
+            if (await enablePush(publicKey)) {
+              renaming = (await pushState()).own?.id ?? null; // offer to name it
+              return 'Eingeschaltet. Der Name zeigt in der Liste, welches Gerät es ist. Mit „Test“ lässt sich eine Testnachricht senden.';
+            }
             throw new ApiError(0, 'push', 'Die Erlaubnis für Benachrichtigungen wurde nicht erteilt.');
           }),
         }, 'Auf diesem Gerät einschalten')),
       others.length ? h('div', { class: 'field' },
         h('span', { class: 'field-label' }, own ? 'Weitere Geräte' : 'Eingeschaltet auf'),
         h('ul', { class: 'push-list' }, others.map((d) => h('li', null,
-          h('div', { class: 'push-name' }, d.name,
+          nameOf(d,
             h('div', { class: 'muted' }, [`seit ${numericDate(new Date(d.created))}`, names(d)].filter(Boolean).join(' · ')),
             d.lastError ? h('div', { class: 'error-text' }, d.lastError) : null),
           testButton(d.id),
+          renameButton(d),
           h('button', {
             type: 'button', class: 'button small', 'aria-label': `${d.name} entfernen`,
             onclick: run(async () => {
@@ -381,6 +416,7 @@ function pushDevices() {
             }),
           }, 'Entfernen'))))) : null,
     ].filter(Boolean));
+    box.querySelector('.push-rename input')?.select();
   };
   load().catch((err) => box.replaceChildren(h('p', { class: 'error-text' }, errorMessage(err))));
   return [box, msg.el];
@@ -392,6 +428,7 @@ export function notifyGroup({ form, v }) {
     substitutions: checkbox('Vertretungen', kinds.has('substitutions')),
     homework: checkbox('Hausaufgaben', kinds.has('homework')),
     grades: checkbox('Noten', kinds.has('grades')),
+    balance: checkbox('Guthaben Schulessen', kinds.has('balance')),
     errors: checkbox('Fehler beim Abgleich', kinds.has('errors')),
   };
   form.add('server', 'NOTIFY', () => Object.entries(checks).filter(([, c]) => c.box.checked).map(([k]) => k).join(','));
@@ -404,6 +441,7 @@ export function notifyGroup({ form, v }) {
     partLabel('Für alle Geräte'),
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Benachrichtigen bei'),
       h('div', { class: 'inline-fields' }, Object.values(checks).map((c) => c.el)),
+      h('span', { class: 'field-hint' }, 'Guthaben Schulessen: eine Meldung mit dem Betrag, sobald das Guthaben unter die Grenze bei „Schulessen“ fällt.'),
       h('span', { class: 'field-hint' }, 'Fehler beim Abgleich: eine Meldung, wenn ein Bereich dreimal hintereinander nicht geladen werden konnte, zum Beispiel weil das Schulportal seine Seiten geändert hat.')),
     values.el,
     h('p', { class: 'muted' }, h('a', { href: '/benachrichtigungen' }, 'Status der Benachrichtigungen')));

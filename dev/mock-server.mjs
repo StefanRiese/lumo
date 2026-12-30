@@ -34,7 +34,7 @@ const serverValues = {
   SYNC: true, POLL_INTERVAL_MINUTES: 15,
   GRADES_INTERVAL_MINUTES: 120, CALENDAR_INTERVAL_MINUTES: 60, TIMETABLE_INTERVAL_MINUTES: 360,
   MEALS_INTERVAL_MINUTES: 120, ACTIVE_HOURS: '6-22',
-  NOTIFY: 'substitutions,homework,grades', NOTIFY_GRADE_VALUES: false, HOST: '0.0.0.0',
+  NOTIFY: 'substitutions,homework,grades,balance', NOTIFY_GRADE_VALUES: false, HOST: '0.0.0.0',
   PORT: 8090, SESSION_TTL_DAYS: 30, COOKIE_SECURE: false, TRUST_PROXY: false, OPEN_BROWSER: false, UPDATE_CHECK: true,
   CASEDA_BALANCE_WARNING: '10,00',
 };
@@ -51,7 +51,7 @@ let pushDevices = process.env.MOCK_NO_PUSH === '1' ? [] : [
   { id: '0123456789abcdef', name: 'iPhone', accounts: null, session: 'other', created: '2026-11-20T15:00:00.000Z',
     lastSuccess: '2026-12-01T06:45:00.000Z', lastError: null },
 ];
-const describeDevice = ({ session, ...d }, current) => ({ ...d, currentSession: session === current });
+const describeDevice = ({ session, named, ...d }, current) => ({ ...d, currentSession: session === current });
 let settings = {
   subjectColors: {}, courseSubjects: {},
   substitutionFilter: { classes: [], showUnassigned: false, hiddenTypes: [], hiddenNotices: [] },
@@ -484,7 +484,7 @@ async function handleApi(req, res, url) {
     if (!b.endpoint || !b.keys) return error(res, 400, 'bad_request', 'Invalid endpoint');
     const id = createHash('sha256').update(b.endpoint).digest('hex').slice(0, 16);
     const old = pushDevices.find((d) => d.id === id);
-    const device = { id, name: b.name || 'Gerät', accounts: b.accounts ?? null, session: token(req),
+    const device = { id, name: (old?.named && old.name) || b.name || 'Gerät', named: old?.named, accounts: b.accounts ?? null, session: token(req),
       created: old?.created ?? new Date().toISOString(), lastSuccess: null, lastError: null };
     pushDevices = [...pushDevices.filter((d) => d.id !== id && d.session !== device.session), device];
     return json(res, 200, describeDevice(device, token(req)));
@@ -498,6 +498,12 @@ async function handleApi(req, res, url) {
       res.writeHead(204);
       return res.end();
     }
+    if (!pm[2] && req.method === 'PUT') {
+      const name = String(JSON.parse((await readBody(req)) || '{}').name ?? '').trim().slice(0, 60);
+      if (!name) return error(res, 400, 'bad_request', 'A name is required');
+      Object.assign(device, { name, named: true });
+      return json(res, 200, describeDevice(device, token(req)));
+    }
     if (!pm[2] && req.method === 'DELETE') {
       pushDevices = pushDevices.filter((d) => d !== device);
       res.writeHead(204);
@@ -509,7 +515,7 @@ async function handleApi(req, res, url) {
     const ago = (min) => new Date(Date.now() - min * 60e3).toISOString();
     const ahead = (min) => new Date(Date.now() + min * 60e3).toISOString();
     return json(res, 200, {
-      enabled: true, target: pushDevices.length === 1 ? '1 Gerät' : `${pushDevices.length} Geräte`, kinds: ['substitutions', 'homework', 'grades'],
+      enabled: true, target: pushDevices.length === 1 ? '1 Gerät' : `${pushDevices.length} Geräte`, kinds: serverValues.NOTIFY.split(',').filter(Boolean),
       intervalMinutes: 20, gradesIntervalMinutes: 120, activeHours: [6, 22], includeGradeValues: false,
       status: {
         substitutions: { lastRun: ago(7), lastSuccess: ago(7), lastError: null, sent: 3, baseline: true, nextRun: ahead(13) },

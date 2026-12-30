@@ -37,7 +37,8 @@ light or dark mode of the device.
 - **All school data in one place:** Heute, Stundenplan, Vertretungen, Hausaufgaben, Noten,
   Fächer, Kalender – synced in the background, so pages open right away, even while the portal
   is down
-- **Push notifications** on phone and computer (Web Push, no extra app; needs HTTPS) about new substitutions, homework and grades
+- **Push notifications** on phone and computer (Web Push, no extra app; needs HTTPS) about new substitutions, homework
+  and grades, and about a low school meals balance
 - **Several children** on one server, switched in the top bar; student and parent accounts
 - **Substitution filter** for the own classes
 - Optional: **WebUntis** as a second source for substitutions and **Caseda Schulmenü** for

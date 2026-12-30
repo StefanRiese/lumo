@@ -445,7 +445,7 @@ data: {"running":false}
 ## Notifications
 
 Push notifications (Web Push) about new substitutions, homework and grades, and
-about a sync that keeps failing (`NOTIFY=…,errors`). They are configured in the
+about a low school meals balance (`balance`) and a sync that keeps failing (`errors`). They are configured in the
 [account](#accounts-children).
 
 ### `GET /api/notifications`
@@ -457,7 +457,7 @@ Without a registered device: `200 {"enabled": false}` (changes are still recorde
 {
   "enabled": true,
   "target": "2 Geräte",
-  "kinds": ["substitutions", "homework", "grades", "errors"],
+  "kinds": ["substitutions", "homework", "grades", "balance", "errors"],
   "sync": true,
   "intervalMinutes": 15,
   "gradesIntervalMinutes": 120,
@@ -479,6 +479,10 @@ the point where the status LED turns red – one notification „Abgleich fehlge
 with the short error and a link to *Einstellungen → Entwickler*. Not again for further retries; a
 success re-arms it, and a failed delivery is tried again at the next failure. On by default
 (`NOTIFY` unset); a `NOTIFY` that is set without `errors` switches it off.
+
+`balance` is no watched kind either: when the school meals balance (Caseda) falls below
+`CASEDA_BALANCE_WARNING`, one notification „Guthaben niedrig: 8,40 €“ is sent; not again until the
+balance was at or above the limit. On by default, off if `NOTIFY` is set without `balance`.
 
 
 ### `GET /api/notifications/log`
@@ -552,6 +556,12 @@ hosts), invalid keys, unknown accounts or more than 20 devices.
 
 The push message is JSON: `{"title": "…", "message": "…", "path": "/hausaufgaben?konto=k3x9ab"}`.
 
+### `PUT /api/push/subscriptions/{id}`
+
+Renames a device: `{"name": "iPhone Mia"}` (at most 60 characters, longer ones are cut). → `200`
+with the device, `400 bad_request` without a name, `404 not_found`. The name stays when the browser
+registers again; the `name` of the registration is only used until then.
+
 ### `DELETE /api/push/subscriptions/{id}`
 
 Removes a device. → `204`, `404 not_found`. Devices also disappear on logout, after a new web UI
@@ -591,7 +601,7 @@ login answer `503 setup_required`.
     "TIMETABLE_INTERVAL_MINUTES": 360,
     "MEALS_INTERVAL_MINUTES": 120,
     "ACTIVE_HOURS": "6-22",
-    "NOTIFY": "substitutions,homework,grades,errors",
+    "NOTIFY": "substitutions,homework,grades,balance,errors",
     "NOTIFY_GRADE_VALUES": false,
     "HOST": "0.0.0.0",
     "PORT": 8080,
