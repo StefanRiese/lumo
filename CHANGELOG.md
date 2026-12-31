@@ -6,6 +6,8 @@ Pushing a tag `vX.Y.Z` builds and publishes the release (see `deploy/README.md`)
 
 ## [Unreleased]
 
+## [0.32.1] – 2026-12-31
+
 ### Changed
 - WebUntis and Caseda: after a rejected login the server tries again only once a day (or when you
   refresh or change the login), so the account does not get locked. The notification about it
